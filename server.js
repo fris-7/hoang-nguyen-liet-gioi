@@ -154,6 +154,9 @@ db.exec(`
 
 // Nâng cấp an toàn cột role cho database cũ
 try { db.exec(`ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`); } catch (_) {}
+try { db.exec(`ALTER TABLE users ADD COLUMN starter_chest_claimed INTEGER NOT NULL DEFAULT 0`); } catch (_) {}
+try { db.exec(`ALTER TABLE guilds ADD COLUMN slogan TEXT NOT NULL DEFAULT 'Đoàn kết chinh phục Vết Nứt!'`); } catch (_) {}
+try { db.exec(`ALTER TABLE guilds ADD COLUMN crest_json TEXT NOT NULL DEFAULT '{}'`); } catch (_) {}
 
 const ADMIN_USER_SET = new Set(
   String(process.env.ADMIN_USERS || 'taolaadmin')
@@ -191,7 +194,7 @@ async function supabaseRequest(method, pathAndQuery, bodyObj = null, extraHeader
 
 function cloudSyncUserById(userId) {
   if (!HAS_EXTERNAL_CLOUD) return;
-  const u = db.prepare('SELECT id, username, pass_hash, role, pending_silver, created_at FROM users WHERE id = ?').get(userId);
+  const u = db.prepare('SELECT id, username, pass_hash, role, pending_silver, starter_chest_claimed, created_at FROM users WHERE id = ?').get(userId);
   if (!u) return;
   supabaseRequest('POST', 'hnlg_users?on_conflict=id', [u], { Prefer: 'resolution=merge-duplicates,return=minimal' })
     .catch(err => console.warn('[CloudSync] Lỗi đồng bộ user:', err.message));
@@ -227,23 +230,44 @@ function cloudSyncGiftcodeClaim(code, userId) {
     .catch(err => console.warn('[CloudSync] Lỗi đồng bộ giftcode claim:', err.message));
 }
 
+function cloudSyncGuildById(guildId) {
+  if (!HAS_EXTERNAL_CLOUD) return;
+  const g = db.prepare('SELECT id, name, leader_id, level, exp, boss_hp, boss_max_hp, slogan, crest_json, created_at FROM guilds WHERE id = ?').get(guildId);
+  if (!g) return;
+  supabaseRequest('POST', 'hnlg_guilds?on_conflict=id', [g], { Prefer: 'resolution=merge-duplicates,return=minimal' })
+    .catch(err => console.warn('[CloudSync] Lỗi đồng bộ guild:', err.message));
+}
+
+function cloudSyncGuildMember(userId) {
+  if (!HAS_EXTERNAL_CLOUD) return;
+  const m = db.prepare('SELECT user_id, guild_id, role, contrib, joined_at FROM guild_members WHERE user_id = ?').get(userId);
+  if (!m) {
+    supabaseRequest('DELETE', `hnlg_guild_members?user_id=eq.${encodeURIComponent(userId)}`, null, { Prefer: 'return=minimal' })
+      .catch(err => console.warn('[CloudSync] Lỗi xóa guild member:', err.message));
+    return;
+  }
+  supabaseRequest('POST', 'hnlg_guild_members?on_conflict=user_id', [m], { Prefer: 'resolution=merge-duplicates,return=minimal' })
+    .catch(err => console.warn('[CloudSync] Lỗi đồng bộ guild member:', err.message));
+}
+
 async function restoreFromSupabaseOnBoot() {
   if (!HAS_EXTERNAL_CLOUD) return;
   try {
     const remoteUsers = await supabaseRequest('GET', 'hnlg_users?select=*&order=id.asc');
     if (Array.isArray(remoteUsers) && remoteUsers.length > 0) {
       const insUser = db.prepare(`
-        INSERT INTO users (id, username, pass_hash, role, pending_silver, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO users (id, username, pass_hash, role, pending_silver, starter_chest_claimed, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           username = excluded.username,
           pass_hash = excluded.pass_hash,
           role = excluded.role,
-          pending_silver = excluded.pending_silver
+          pending_silver = excluded.pending_silver,
+          starter_chest_claimed = MAX(users.starter_chest_claimed, excluded.starter_chest_claimed)
       `);
       for (const u of remoteUsers) {
         if (!u || !u.id || !u.username || !u.pass_hash) continue;
-        insUser.run(u.id, u.username, u.pass_hash, u.role || 'user', Number(u.pending_silver || 0), u.created_at || new Date().toISOString());
+        insUser.run(u.id, u.username, u.pass_hash, u.role || 'user', Number(u.pending_silver || 0), Number(u.starter_chest_claimed || 0), u.created_at || new Date().toISOString());
       }
     }
     const remoteSaves = await supabaseRequest('GET', 'hnlg_saves?select=*&order=user_id.asc');
@@ -307,6 +331,33 @@ async function restoreFromSupabaseOnBoot() {
       for (const cl of remoteClaims) {
         if (!cl || !cl.code || !cl.user_id) continue;
         insCl.run(cl.code, cl.user_id, cl.claimed_at || new Date().toISOString());
+      }
+    }
+    const remoteGuilds = await supabaseRequest('GET', 'hnlg_guilds?select=*&order=id.asc');
+    if (Array.isArray(remoteGuilds) && remoteGuilds.length > 0) {
+      const insG = db.prepare(`
+        INSERT INTO guilds (id, name, leader_id, level, exp, boss_hp, boss_max_hp, slogan, crest_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          name = excluded.name, level = excluded.level, exp = excluded.exp,
+          boss_hp = excluded.boss_hp, boss_max_hp = excluded.boss_max_hp,
+          slogan = excluded.slogan, crest_json = excluded.crest_json
+      `);
+      for (const g of remoteGuilds) {
+        if (!g || !g.id || !g.name) continue;
+        insG.run(g.id, g.name, g.leader_id, Number(g.level||1), Number(g.exp||0), Number(g.boss_hp||12000), Number(g.boss_max_hp||12000), g.slogan||'', g.crest_json||'{}', g.created_at||new Date().toISOString());
+      }
+    }
+    const remoteGMs = await supabaseRequest('GET', 'hnlg_guild_members?select=*');
+    if (Array.isArray(remoteGMs) && remoteGMs.length > 0) {
+      const insGM = db.prepare(`
+        INSERT INTO guild_members (user_id, guild_id, role, contrib, joined_at)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET guild_id = excluded.guild_id, role = excluded.role, contrib = excluded.contrib
+      `);
+      for (const m of remoteGMs) {
+        if (!m || !m.user_id || !m.guild_id) continue;
+        insGM.run(m.user_id, m.guild_id, m.role||'member', Number(m.contrib||0), m.joined_at||new Date().toISOString());
       }
     }
     console.log(`[CloudSync] Đã khôi phục ${remoteUsers?.length || 0} tài khoản & ${remoteSaves?.length || 0} bản lưu từ Supabase Cloud.`);
@@ -628,6 +679,7 @@ app.post('/api/auth/register', (req, res) => {
     ok: true,
     maskedAccount: maskAccountName(username),
     isAdmin: initRole === 'admin',
+    starterChestClaimed: false,
     hasSave: false,
     pendingSilver: 0,
     ...(isDesktop ? { token: rawToken } : {})
@@ -638,7 +690,7 @@ app.post('/api/auth/login', (req, res) => {
   if (!checkAuthRateLimit(req, res)) return;
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
-  const user = db.prepare('SELECT id, username, pass_hash, pending_silver, created_at, role FROM users WHERE username = ?').get(username);
+  const user = db.prepare('SELECT id, username, pass_hash, pending_silver, created_at, role, starter_chest_claimed FROM users WHERE username = ?').get(username);
   if (!user || !verifyPassword(password, user.pass_hash)) {
     return res.status(401).json({ error: 'Sai tên tài khoản hoặc mật khẩu!' });
   }
@@ -651,6 +703,7 @@ app.post('/api/auth/login', (req, res) => {
     ok: true,
     maskedAccount: maskAccountName(user.username),
     isAdmin: isUserAdmin(user),
+    starterChestClaimed: Boolean(user.starter_chest_claimed),
     createdAt: user.created_at || '',
     charName: save?.char_name || '',
     hasSave: !!save,
@@ -688,17 +741,32 @@ app.post('/api/auth/change-password', authRequired, (req, res) => {
 });
 
 app.get('/api/auth/me', authRequired, (req, res) => {
-  const uRow = db.prepare('SELECT created_at, role, username FROM users WHERE id = ?').get(req.user.id);
+  const uRow = db.prepare('SELECT created_at, role, username, starter_chest_claimed FROM users WHERE id = ?').get(req.user.id);
   const save = db.prepare('SELECT char_name, race, day, total_lv, story_ch, silver, updated_at FROM saves WHERE user_id = ?').get(req.user.id);
   res.json({
     maskedAccount: maskAccountName(req.user.username),
     isAdmin: isUserAdmin({ id: req.user.id, role: uRow?.role, username: uRow?.username }),
+    starterChestClaimed: Boolean(uRow?.starter_chest_claimed),
     createdAt: uRow?.created_at || '',
     charName: save?.char_name || '',
     hasSave: !!save,
     pendingSilver: req.user.pending_silver || 0,
     saveMeta: save || null
   });
+});
+
+app.post('/api/starter-chest/claim', authRequired, (req, res) => {
+  const row = db.prepare('SELECT starter_chest_claimed FROM users WHERE id = ?').get(req.user.id);
+  if (!row) return res.status(404).json({ error: 'Không tìm thấy tài khoản!' });
+  if (Number(row.starter_chest_claimed) === 1) {
+    return res.status(409).json({ error: 'Tài khoản này đã mở Rương Tân Thủ rồi! Mỗi tài khoản chỉ được mở 1 lần duy nhất.' });
+  }
+  const upd = db.prepare('UPDATE users SET starter_chest_claimed = 1 WHERE id = ? AND starter_chest_claimed = 0').run(req.user.id);
+  if (!upd.changes) {
+    return res.status(409).json({ error: 'Tài khoản này đã mở Rương Tân Thủ rồi!' });
+  }
+  cloudSyncUserById(req.user.id);
+  res.json({ ok: true, starterChestClaimed: true });
 });
 
 // ==================== 5B. API QUẢN TRỊ ADMIN (CHỈ ADMIN ĐƯỢC PHÉP TRUY CẬP) ====================
@@ -775,6 +843,46 @@ app.post('/api/admin/giftcode/toggle', authRequired, adminRequired, (req, res) =
   db.prepare('UPDATE giftcodes SET active = ? WHERE code = ?').run(nextActive, row.code);
   cloudSyncGiftcode(row.code);
   res.json({ ok: true, code: row.code, active: nextActive });
+});
+
+app.post('/api/admin/buff-level', authRequired, adminRequired, (req, res) => {
+  const userId = parseInt(req.body.userId, 10);
+  const levels = Math.max(1, Math.min(500, parseInt(req.body.levels, 10) || 10));
+  const u = db.prepare('SELECT id, username FROM users WHERE id = ?').get(userId);
+  if (!u) return res.status(404).json({ error: 'Không tìm thấy tài khoản!' });
+  const row = db.prepare('SELECT save_json FROM saves WHERE user_id = ?').get(userId);
+  if (!row || !row.save_json) {
+    return res.status(400).json({ error: `Tài khoản ${u.username} chưa có Cloud Save! Hãy lưu lên Cloud trước.` });
+  }
+  let saveObj;
+  try { saveObj = JSON.parse(row.save_json); } catch (_) {
+    return res.status(500).json({ error: 'Dữ liệu save bị lỗi!' });
+  }
+  if (!saveObj?.player?.skills || typeof saveObj.player.skills !== 'object') {
+    return res.status(400).json({ error: 'Save chưa có dữ liệu kỹ năng!' });
+  }
+  const skKeys = Object.keys(saveObj.player.skills);
+  if (skKeys.length === 0) return res.status(400).json({ error: 'Không tìm thấy kỹ năng trong save!' });
+
+  for (let i = 0; i < levels; i++) {
+    const k = skKeys[i % skKeys.length];
+    const sk = saveObj.player.skills[k];
+    if (!sk) continue;
+    sk.lv = (Number(sk.lv) || 1) + 1;
+    if (sk.lv > (Number(sk.cap) || 20)) sk.cap = sk.lv;
+  }
+  const newTotalLv = skKeys.reduce((sum, k) => sum + (Number(saveObj.player.skills[k]?.lv) || 1), 0);
+  const newJson = JSON.stringify(saveObj);
+  db.prepare(`UPDATE saves SET total_lv = ?, save_json = ?, updated_at = datetime('now') WHERE user_id = ?`).run(newTotalLv, newJson, userId);
+  cloudSyncSaveByUserId(userId);
+  res.json({
+    ok: true,
+    targetUsername: u.username,
+    isSelf: userId === req.user.id,
+    levelsAdded: levels,
+    newTotalLv,
+    ...(userId === req.user.id ? { skills: saveObj.player.skills } : {})
+  });
 });
 
 app.post('/api/giftcode/redeem', authRequired, (req, res) => {
@@ -1259,36 +1367,42 @@ app.get('/api/guild', authRequired, (req, res) => {
   let myGuild = null;
   let members = [];
   if (mem) {
-    myGuild = db.prepare('SELECT id, name, level, exp, boss_hp, boss_max_hp, created_at FROM guilds WHERE id = ?').get(mem.guild_id);
+    myGuild = db.prepare('SELECT id, name, level, exp, boss_hp, boss_max_hp, slogan, crest_json, created_at FROM guilds WHERE id = ?').get(mem.guild_id);
     members = db.prepare(`
-      SELECT COALESCE(s.char_name, 'Thành viên') AS char_name, COALESCE(s.total_lv, 15) AS total_lv, gm.role, gm.contrib
+      SELECT COALESCE(s.char_name, u.username, 'Thành viên') AS char_name, COALESCE(s.total_lv, 15) AS total_lv, gm.role, gm.contrib
       FROM guild_members gm
+      LEFT JOIN users u ON u.id = gm.user_id
       LEFT JOIN saves s ON s.user_id = gm.user_id
       WHERE gm.guild_id = ?
       ORDER BY gm.contrib DESC LIMIT 30
     `).all(mem.guild_id);
   }
   const guilds = db.prepare(`
-    SELECT g.id, g.name, g.level, g.boss_hp, g.boss_max_hp, COUNT(gm.user_id) AS member_count
+    SELECT g.id, g.name, g.level, g.exp, g.boss_hp, g.boss_max_hp, g.slogan, g.crest_json, COUNT(gm.user_id) AS member_count
     FROM guilds g
     LEFT JOIN guild_members gm ON gm.guild_id = g.id
     GROUP BY g.id
-    ORDER BY g.level DESC, member_count DESC LIMIT 20
+    ORDER BY g.level DESC, g.exp DESC, member_count DESC LIMIT 30
   `).all();
   res.json({ myGuild, myRole: mem?.role || null, members, guilds });
 });
 
 app.post('/api/guild/create', authRequired, (req, res) => {
   const name = String(req.body.name || '').trim().slice(0, 24);
+  const slogan = String(req.body.slogan || 'Đoàn kết chinh phục Vết Nứt!').trim().slice(0, 80);
+  const crestJson = JSON.stringify(req.body.crest && typeof req.body.crest === 'object' ? req.body.crest : {});
   if (name.length < 3) return res.status(400).json({ error: 'Tên Bang Hội cần 3–24 ký tự!' });
   const inG = db.prepare('SELECT guild_id FROM guild_members WHERE user_id = ?').get(req.user.id);
   if (inG) return res.status(409).json({ error: 'Bạn đã thuộc một Bang Hội khác!' });
   const dup = db.prepare('SELECT id FROM guilds WHERE name = ?').get(name);
   if (dup) return res.status(409).json({ error: 'Tên Bang Hội đã tồn tại!' });
-  const info = db.prepare('INSERT INTO guilds (name, leader_id) VALUES (?, ?)').run(name, req.user.id);
-  db.prepare('INSERT INTO guild_members (user_id, guild_id, role) VALUES (?, ?, ?)').run(req.user.id, Number(info.lastInsertRowid), 'leader');
+  const info = db.prepare('INSERT INTO guilds (name, leader_id, slogan, crest_json) VALUES (?, ?, ?, ?)').run(name, req.user.id, slogan, crestJson);
+  const gid = Number(info.lastInsertRowid);
+  db.prepare('INSERT INTO guild_members (user_id, guild_id, role) VALUES (?, ?, ?)').run(req.user.id, gid, 'leader');
+  cloudSyncGuildById(gid);
+  cloudSyncGuildMember(req.user.id);
   io.emit('world:notice', { text: `🏰 [BANG HỘI] Bang Hội [${name}] vừa được thành lập trên Hoang Nguyên!` });
-  res.json({ ok: true, guildId: Number(info.lastInsertRowid) });
+  res.json({ ok: true, guildId: gid });
 });
 
 app.post('/api/guild/join', authRequired, (req, res) => {
@@ -1298,11 +1412,13 @@ app.post('/api/guild/join', authRequired, (req, res) => {
   const g = db.prepare('SELECT id, name FROM guilds WHERE id = ?').get(guildId);
   if (!g) return res.status(404).json({ error: 'Không tìm thấy Bang Hội!' });
   db.prepare('INSERT INTO guild_members (user_id, guild_id, role) VALUES (?, ?, ?)').run(req.user.id, g.id, 'member');
+  cloudSyncGuildMember(req.user.id);
   res.json({ ok: true, name: g.name });
 });
 
 app.post('/api/guild/leave', authRequired, (req, res) => {
   db.prepare('DELETE FROM guild_members WHERE user_id = ?').run(req.user.id);
+  cloudSyncGuildMember(req.user.id);
   res.json({ ok: true });
 });
 
@@ -1316,6 +1432,8 @@ app.post('/api/guild/donate', authRequired, (req, res) => {
   let newLv = g.level || 1;
   while (newExp >= newLv * 300 && newLv < 10) { newExp -= newLv * 300; newLv++; }
   db.prepare('UPDATE guilds SET level = ?, exp = ? WHERE id = ?').run(newLv, newExp, g.id);
+  cloudSyncGuildById(g.id);
+  cloudSyncGuildMember(req.user.id);
   res.json({ ok: true, level: newLv, exp: newExp });
 });
 
@@ -1341,6 +1459,8 @@ app.post('/api/guild/boss/attack', authRequired, (req, res) => {
     db.prepare('UPDATE guilds SET boss_hp = ? WHERE id = ?').run(curHp, g.id);
   }
   db.prepare('UPDATE guild_members SET contrib = contrib + ? WHERE user_id = ?').run(Math.round(dmg / 10), req.user.id);
+  cloudSyncGuildById(g.id);
+  cloudSyncGuildMember(req.user.id);
   res.json({ ok: true, killed, bossHp: killed ? Math.round(g.boss_max_hp * 1.25) : curHp });
 });
 
