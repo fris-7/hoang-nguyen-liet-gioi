@@ -10946,14 +10946,15 @@ function renderOnlineModal(el, skipFetch = false) {
   ];
 
   let bodyHtml = '';
-  const serverBarHtml = `
+  const isLocalHost = ['localhost', '127.0.0.1', ''].includes(window.location.hostname);
+  const serverBarHtml = isLocalHost ? `
     <div class="panel rounded-lg p-3 mb-3 flex flex-wrap items-center gap-2 text-xs">
       <span class="font-mono text-[11px] text-sky-300 shrink-0">🌐 Máy chủ:</span>
       <input id="onl-srv-inp" type="text" value="${onlineState.serverUrl}" placeholder="Để trống = Local tích hợp trong app (hoặc nhập https://... / http://IP:3000)"
         class="flex-1 min-w-[200px] bg-[#0a0d14] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-400"/>
       <button onclick="setOnlineServerUrl(document.getElementById('onl-srv-inp').value)" class="px-3 py-1.5 rounded-lg btn-primary text-xs">Kết Nối</button>
       ${onlineState.serverUrl ? `<button onclick="setOnlineServerUrl('')" class="px-2.5 py-1.5 rounded-lg btn-act text-xs">Về Local</button>` : ''}
-    </div>`;
+    </div>` : '';
 
   if (onlineTab === 'auth') {
     if (!onlineState.loggedIn) {
