@@ -621,6 +621,7 @@ app.get('/town_volcano.jpg', (req, res) => sendCachedImg(res, path.join(__dirnam
 app.get('/town_abyss.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_abyss.jpg')));
 app.get('/town_ashswamp.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_ashswamp.jpg')));
 app.get('/town_portcity.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_portcity.jpg')));
+app.get('/house_interior.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'house_interior.jpg')));
 
 function extractRawToken(req) {
   const cookies = parseCookies(req.headers.cookie);
