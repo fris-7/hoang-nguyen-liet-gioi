@@ -133,6 +133,128 @@ db.exec(`
   );
 `);
 
+// Nâng cấp an toàn cột role cho database cũ
+try { db.exec(`ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`); } catch (_) {}
+
+const ADMIN_USER_SET = new Set(
+  String(process.env.ADMIN_USERS || 'taolaadmin')
+    .split(',')
+    .map(s => s.trim().toLowerCase())
+    .filter(Boolean)
+);
+
+// ==================== 1B. ĐỒNG BỘ CLOUD DB NGOÀI (SUPABASE) ====================
+const SUPABASE_URL = String(process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const SUPABASE_SERVICE_KEY = String(process.env.SUPABASE_SERVICE_KEY || '').trim();
+const HAS_EXTERNAL_CLOUD = Boolean(SUPABASE_URL && SUPABASE_SERVICE_KEY);
+
+async function supabaseRequest(method, pathAndQuery, bodyObj = null, extraHeaders = {}) {
+  if (!HAS_EXTERNAL_CLOUD) return null;
+  const headers = {
+    apikey: SUPABASE_SERVICE_KEY,
+    ...(!SUPABASE_SERVICE_KEY.startsWith('sb_secret_') ? { Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` } : {}),
+    ...extraHeaders
+  };
+  const opts = { method, headers };
+  if (bodyObj !== null) {
+    headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(bodyObj);
+  }
+  const resp = await fetch(`${SUPABASE_URL}/rest/v1/${pathAndQuery}`, opts);
+  if (!resp.ok) {
+    const txt = await resp.text().catch(() => '');
+    throw new Error(`Supabase ${method} ${pathAndQuery} -> HTTP ${resp.status}: ${txt.slice(0, 180)}`);
+  }
+  if (resp.status === 204) return null;
+  const ct = resp.headers.get('content-type') || '';
+  return ct.includes('application/json') ? resp.json() : null;
+}
+
+function cloudSyncUserById(userId) {
+  if (!HAS_EXTERNAL_CLOUD) return;
+  const u = db.prepare('SELECT id, username, pass_hash, role, pending_silver, created_at FROM users WHERE id = ?').get(userId);
+  if (!u) return;
+  supabaseRequest('POST', 'hnlg_users?on_conflict=id', [u], { Prefer: 'resolution=merge-duplicates,return=minimal' })
+    .catch(err => console.warn('[CloudSync] Lỗi đồng bộ user:', err.message));
+}
+
+function cloudSyncSaveByUserId(userId) {
+  if (!HAS_EXTERNAL_CLOUD) return;
+  const s = db.prepare('SELECT user_id, char_name, race, gender, day, kills, total_lv, story_ch, silver, loc, save_json, updated_at FROM saves WHERE user_id = ?').get(userId);
+  if (!s) return;
+  supabaseRequest('POST', 'hnlg_saves?on_conflict=user_id', [s], { Prefer: 'resolution=merge-duplicates,return=minimal' })
+    .catch(err => console.warn('[CloudSync] Lỗi đồng bộ save:', err.message));
+}
+
+function cloudDeleteSaveByUserId(userId) {
+  if (!HAS_EXTERNAL_CLOUD) return;
+  supabaseRequest('DELETE', `hnlg_saves?user_id=eq.${encodeURIComponent(userId)}`, null, { Prefer: 'return=minimal' })
+    .catch(err => console.warn('[CloudSync] Lỗi xóa save trên Cloud:', err.message));
+}
+
+async function restoreFromSupabaseOnBoot() {
+  if (!HAS_EXTERNAL_CLOUD) return;
+  try {
+    const remoteUsers = await supabaseRequest('GET', 'hnlg_users?select=*&order=id.asc');
+    if (Array.isArray(remoteUsers) && remoteUsers.length > 0) {
+      const insUser = db.prepare(`
+        INSERT INTO users (id, username, pass_hash, role, pending_silver, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          username = excluded.username,
+          pass_hash = excluded.pass_hash,
+          role = excluded.role,
+          pending_silver = excluded.pending_silver
+      `);
+      for (const u of remoteUsers) {
+        if (!u || !u.id || !u.username || !u.pass_hash) continue;
+        insUser.run(u.id, u.username, u.pass_hash, u.role || 'user', Number(u.pending_silver || 0), u.created_at || new Date().toISOString());
+      }
+    }
+    const remoteSaves = await supabaseRequest('GET', 'hnlg_saves?select=*&order=user_id.asc');
+    if (Array.isArray(remoteSaves) && remoteSaves.length > 0) {
+      const insSave = db.prepare(`
+        INSERT INTO saves (user_id, char_name, race, gender, day, kills, total_lv, story_ch, silver, loc, save_json, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET
+          char_name = excluded.char_name,
+          race = excluded.race,
+          gender = excluded.gender,
+          day = excluded.day,
+          kills = excluded.kills,
+          total_lv = excluded.total_lv,
+          story_ch = excluded.story_ch,
+          silver = excluded.silver,
+          loc = excluded.loc,
+          save_json = excluded.save_json,
+          updated_at = excluded.updated_at
+      `);
+      for (const s of remoteSaves) {
+        if (!s || !s.user_id || !s.save_json) continue;
+        insSave.run(
+          s.user_id, s.char_name || '', s.race || 'human', s.gender || 'male',
+          Number(s.day || 1), Number(s.kills || 0), Number(s.total_lv || 15),
+          Number(s.story_ch || 1), Number(s.silver || 60), s.loc || 'frontier',
+          s.save_json, s.updated_at || new Date().toISOString()
+        );
+      }
+    }
+    console.log(`[CloudSync] Đã khôi phục ${remoteUsers?.length || 0} tài khoản & ${remoteSaves?.length || 0} bản lưu từ Supabase Cloud.`);
+  } catch (err) {
+    console.warn('[CloudSync] Không thể khôi phục từ Supabase lúc khởi động:', err.message);
+  }
+}
+
+function isUserAdmin(user) {
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  if (user.username && ADMIN_USER_SET.has(String(user.username).toLowerCase())) return true;
+  // Kiểm tra trong DB nếu đối tượng user không kèm cột role
+  const row = db.prepare('SELECT role, username FROM users WHERE id = ?').get(user.id);
+  if (!row) return false;
+  return row.role === 'admin' || ADMIN_USER_SET.has(String(row.username || '').toLowerCase());
+}
+
 // ==================== 2. BẢO MẬT MẬT KHẨU & TOKEN ====================
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -152,6 +274,23 @@ function verifyPassword(password, stored) {
 function genToken() {
   return crypto.randomBytes(32).toString('hex');
 }
+
+function ensureSeedAdminAccount() {
+  const adminUser = String(process.env.ADMIN_USERNAME || 'taolaadmin').trim();
+  const adminPass = String(process.env.ADMIN_PASSWORD || 'baongocdeptrai');
+  if (!adminUser || !adminPass) return;
+  const existing = db.prepare('SELECT id, role FROM users WHERE username = ?').get(adminUser);
+  if (!existing) {
+    const info = db.prepare('INSERT INTO users (username, pass_hash, role) VALUES (?, ?, ?)').run(
+      adminUser, hashPassword(adminPass), 'admin'
+    );
+    cloudSyncUserById(Number(info.lastInsertRowid));
+  } else if (existing.role !== 'admin') {
+    db.prepare(`UPDATE users SET role = 'admin' WHERE id = ?`).run(existing.id);
+    cloudSyncUserById(existing.id);
+  }
+}
+ensureSeedAdminAccount();
 
 function hashToken(rawToken) {
   return crypto.createHash('sha256').update(String(rawToken || '')).digest('hex');
@@ -342,26 +481,20 @@ app.use((req, res, next) => {
 app.get(['/', '/index.html'], (req, res) => {
   res.sendFile(path.join(__dirname, 'hoang_nguyen_liet_gioi.html'));
 });
-app.get('/icon.png', (req, res) => res.sendFile(path.join(__dirname, 'icon.png')));
-app.get('/icon.ico', (req, res) => res.sendFile(path.join(__dirname, 'icon.ico')));
-app.get('/logo.svg', (req, res) => res.sendFile(path.join(__dirname, 'logo.svg')));
-app.get('/world_map.jpg', (req, res) => {
-  const mp = path.join(__dirname, 'world_map.jpg');
-  if (fs.existsSync(mp)) return res.sendFile(mp);
-  res.status(404).end();
-});
+const sendCachedImg = (res, filePath) => {
+  if (!fs.existsSync(filePath)) return res.status(404).end();
+  res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+  return res.sendFile(filePath);
+};
+app.get('/icon.png', (req, res) => sendCachedImg(res, path.join(__dirname, 'icon.png')));
+app.get('/icon.ico', (req, res) => sendCachedImg(res, path.join(__dirname, 'icon.ico')));
+app.get('/logo.svg', (req, res) => sendCachedImg(res, path.join(__dirname, 'logo.svg')));
+app.get('/world_map.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'world_map.jpg')));
 app.get('/map.png', (req, res) => {
   const mp = path.join(__dirname, 'map.png');
-  if (fs.existsSync(mp)) return res.sendFile(mp);
-  const fb = path.join(__dirname, 'world_map.jpg');
-  if (fs.existsSync(fb)) return res.sendFile(fb);
-  res.status(404).end();
+  return sendCachedImg(res, fs.existsSync(mp) ? mp : path.join(__dirname, 'world_map.jpg'));
 });
-app.get('/town_map.jpg', (req, res) => {
-  const mp = path.join(__dirname, 'town_map.jpg');
-  if (fs.existsSync(mp)) return res.sendFile(mp);
-  res.status(404).end();
-});
+app.get('/town_map.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_map.jpg')));
 
 function extractRawToken(req) {
   const cookies = parseCookies(req.headers.cookie);
@@ -380,6 +513,13 @@ function authRequired(req, res, next) {
   next();
 }
 
+function adminRequired(req, res, next) {
+  if (!req.user || !isUserAdmin(req.user)) {
+    return res.status(403).json({ error: 'Truy cập bị từ chối! Chỉ Admin mới có quyền vào mục này.' });
+  }
+  next();
+}
+
 // ==================== 5. API ĐĂNG KÝ / ĐĂNG NHẬP (BẢO MẬT — KHÔNG LỘ PASS/ID) ====================
 app.post('/api/auth/register', (req, res) => {
   if (!checkAuthRateLimit(req, res)) return;
@@ -395,11 +535,14 @@ app.post('/api/auth/register', (req, res) => {
   if (exists) return res.status(409).json({ error: 'Tên tài khoản đã tồn tại!' });
 
   const rawToken = genToken();
-  const regInfo = db.prepare('INSERT INTO users (username, pass_hash, token) VALUES (?, ?, ?)').run(
-    username, hashPassword(password), hashToken(rawToken)
+  const initRole = ADMIN_USER_SET.has(username.toLowerCase()) ? 'admin' : 'user';
+  const regInfo = db.prepare('INSERT INTO users (username, pass_hash, token, role) VALUES (?, ?, ?, ?)').run(
+    username, hashPassword(password), hashToken(rawToken), initRole
   );
+  const newUserId = Number(regInfo.lastInsertRowid);
+  cloudSyncUserById(newUserId);
   db.prepare(`INSERT INTO mailbox (user_id, title, body, reward_json) VALUES (?, ?, ?, ?)`).run(
-    Number(regInfo.lastInsertRowid),
+    newUserId,
     '🎁 Tiếp Tế Khởi Hành',
     'Chào mừng bạn bước vào Hoang Nguyên Liệt Giới Online! Mang theo chút bạc lẻ làm lộ phí.',
     JSON.stringify({ silver: 25 })
@@ -409,6 +552,7 @@ app.post('/api/auth/register', (req, res) => {
   res.json({
     ok: true,
     maskedAccount: maskAccountName(username),
+    isAdmin: initRole === 'admin',
     hasSave: false,
     pendingSilver: 0,
     ...(isDesktop ? { token: rawToken } : {})
@@ -419,20 +563,23 @@ app.post('/api/auth/login', (req, res) => {
   if (!checkAuthRateLimit(req, res)) return;
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
-  const user = db.prepare('SELECT id, username, pass_hash, pending_silver FROM users WHERE username = ?').get(username);
+  const user = db.prepare('SELECT id, username, pass_hash, pending_silver, created_at, role FROM users WHERE username = ?').get(username);
   if (!user || !verifyPassword(password, user.pass_hash)) {
     return res.status(401).json({ error: 'Sai tên tài khoản hoặc mật khẩu!' });
   }
   const rawToken = genToken();
   db.prepare('UPDATE users SET token = ? WHERE id = ?').run(hashToken(rawToken), user.id);
-  const save = db.prepare('SELECT char_name FROM saves WHERE user_id = ?').get(user.id);
+  const save = db.prepare('SELECT char_name, race, day, total_lv, story_ch, silver, updated_at FROM saves WHERE user_id = ?').get(user.id);
   setSessionCookie(req, res, rawToken);
   const isDesktop = req.headers['x-client-mode'] === 'desktop';
   res.json({
     ok: true,
     maskedAccount: maskAccountName(user.username),
+    isAdmin: isUserAdmin(user),
+    createdAt: user.created_at || '',
     charName: save?.char_name || '',
     hasSave: !!save,
+    saveMeta: save || null,
     pendingSilver: user.pending_silver || 0,
     ...(isDesktop ? { token: rawToken } : {})
   });
@@ -459,18 +606,142 @@ app.post('/api/auth/change-password', authRequired, (req, res) => {
   db.prepare('UPDATE users SET pass_hash = ?, token = ? WHERE id = ?').run(
     hashPassword(newPass), hashToken(newToken), req.user.id
   );
+  cloudSyncUserById(req.user.id);
   setSessionCookie(req, res, newToken);
   const isDesktop = req.headers['x-client-mode'] === 'desktop';
   res.json({ ok: true, ...(isDesktop ? { token: newToken } : {}) });
 });
 
 app.get('/api/auth/me', authRequired, (req, res) => {
-  const save = db.prepare('SELECT char_name, day, total_lv, story_ch, updated_at FROM saves WHERE user_id = ?').get(req.user.id);
+  const uRow = db.prepare('SELECT created_at, role, username FROM users WHERE id = ?').get(req.user.id);
+  const save = db.prepare('SELECT char_name, race, day, total_lv, story_ch, silver, updated_at FROM saves WHERE user_id = ?').get(req.user.id);
   res.json({
     maskedAccount: maskAccountName(req.user.username),
+    isAdmin: isUserAdmin({ id: req.user.id, role: uRow?.role, username: uRow?.username }),
+    createdAt: uRow?.created_at || '',
     charName: save?.char_name || '',
+    hasSave: !!save,
     pendingSilver: req.user.pending_silver || 0,
     saveMeta: save || null
+  });
+});
+
+// ==================== 5B. API QUẢN TRỊ ADMIN (CHỈ ADMIN ĐƯỢC PHÉP TRUY CẬP) ====================
+app.get('/api/admin/overview', authRequired, adminRequired, (req, res) => {
+  const dbPath = path.join(DATA_DIR, 'hoang_nguyen.db');
+  let dbSizeBytes = 0;
+  try { dbSizeBytes = fs.statSync(dbPath).size; } catch (_) {}
+
+  const users = db.prepare(`
+    SELECT u.id, u.username, u.role, u.pending_silver, u.created_at,
+           s.char_name, s.race, s.day, s.total_lv, s.story_ch, s.silver, s.loc, s.updated_at AS save_updated_at
+    FROM users u
+    LEFT JOIN saves s ON s.user_id = u.id
+    ORDER BY u.id ASC
+    LIMIT 200
+  `).all();
+
+  const stats = {
+    dbPath,
+    dbSizeKB: Math.round(dbSizeBytes / 1024),
+    hasExternalCloud: HAS_EXTERNAL_CLOUD,
+    cloudMode: HAS_EXTERNAL_CLOUD
+      ? `Supabase Cloud (${SUPABASE_URL.replace(/^https?:\/\//, '')})`
+      : 'SQLite Local (Chưa gắn SUPABASE_URL — dữ liệu sẽ mất nếu Render restart)',
+    totalUsers: db.prepare('SELECT COUNT(*) AS c FROM users').get().c,
+    totalSaves: db.prepare('SELECT COUNT(*) AS c FROM saves').get().c,
+    totalGuilds: db.prepare('SELECT COUNT(*) AS c FROM guilds').get().c,
+    activeMarket: db.prepare(`SELECT COUNT(*) AS c FROM market_listings WHERE status = 'active'`).get().c,
+    openCasino: db.prepare(`SELECT COUNT(*) AS c FROM casino_rooms WHERE status = 'open'`).get().c,
+    onlineCount: onlineUsers
+  };
+
+  res.json({ ok: true, stats, users });
+});
+
+app.post('/api/admin/grant', authRequired, adminRequired, (req, res) => {
+  const targetUserId = parseInt(req.body.userId, 10);
+  const silver = Math.max(0, Math.min(50000, parseInt(req.body.silver, 10) || 0));
+  const tickets = Math.max(0, Math.min(200, parseInt(req.body.tickets, 10) || 0));
+  const matId = String(req.body.matId || '').trim();
+  const matQty = Math.max(0, Math.min(50, parseInt(req.body.matQty, 10) || 0));
+  const title = String(req.body.title || '👑 Quà Từ Quản Trị Viên').slice(0, 60);
+  const body = String(req.body.body || 'Quản trị viên đã gửi phần thưởng hỗ trợ vào Hòm Thư của bạn!').slice(0, 220);
+
+  const u = db.prepare('SELECT id, username FROM users WHERE id = ?').get(targetUserId);
+  if (!u) return res.status(404).json({ error: 'Không tìm thấy tài khoản!' });
+
+  const reward = {};
+  if (silver > 0) reward.silver = silver;
+  if (tickets > 0) reward.tickets = tickets;
+  if (matId && matQty > 0) { reward.matId = matId; reward.matQty = matQty; }
+  if (Object.keys(reward).length === 0) return res.status(400).json({ error: 'Hãy nhập ít nhất 1 phần quà (Bạc / Vé Gacha / Nguyên liệu)!' });
+
+  db.prepare('INSERT INTO mailbox (user_id, title, body, reward_json) VALUES (?, ?, ?, ?)').run(
+    u.id, title, body, JSON.stringify(reward)
+  );
+  res.json({ ok: true, targetUsername: u.username, reward });
+});
+
+app.post('/api/admin/broadcast', authRequired, adminRequired, (req, res) => {
+  const msg = String(req.body.message || '').trim().slice(0, 220);
+  if (!msg) return res.status(400).json({ error: 'Nội dung thông báo không được trống!' });
+  io.emit('world:notice', { text: `📢 [THÔNG BÁO ADMIN] ${msg}` });
+  const info = db.prepare(`INSERT INTO world_chat (user_id, sender_name, race, loc, message) VALUES (?, ?, ?, ?, ?)`).run(
+    req.user.id, '👑 [ADMIN]', 'arcanist', 'frontier', msg
+  );
+  io.emit('chat:new', {
+    id: Number(info.lastInsertRowid),
+    sender_name: '👑 [ADMIN]',
+    race: 'arcanist',
+    loc: 'frontier',
+    message: msg,
+    created_at: new Date().toISOString()
+  });
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/set-role', authRequired, adminRequired, (req, res) => {
+  const targetUserId = parseInt(req.body.userId, 10);
+  const newRole = req.body.role === 'admin' ? 'admin' : 'user';
+  if (targetUserId === req.user.id && newRole !== 'admin') {
+    return res.status(400).json({ error: 'Không thể tự gỡ quyền Admin của chính mình!' });
+  }
+  const u = db.prepare('SELECT id, username FROM users WHERE id = ?').get(targetUserId);
+  if (!u) return res.status(404).json({ error: 'Không tìm thấy tài khoản!' });
+  db.prepare('UPDATE users SET role = ? WHERE id = ?').run(newRole, targetUserId);
+  cloudSyncUserById(targetUserId);
+  res.json({ ok: true, username: u.username, role: newRole });
+});
+
+app.post('/api/admin/reset-password', authRequired, adminRequired, (req, res) => {
+  const targetUserId = parseInt(req.body.userId, 10);
+  const newPassword = String(req.body.newPassword || '');
+  if (newPassword.length < 6) return res.status(400).json({ error: 'Mật khẩu mới cần tối thiểu 6 ký tự!' });
+  const u = db.prepare('SELECT id, username FROM users WHERE id = ?').get(targetUserId);
+  if (!u) return res.status(404).json({ error: 'Không tìm thấy tài khoản!' });
+  db.prepare('UPDATE users SET pass_hash = ?, token = NULL WHERE id = ?').run(hashPassword(newPassword), targetUserId);
+  cloudSyncUserById(targetUserId);
+  res.json({ ok: true, username: u.username });
+});
+
+app.post('/api/admin/delete-save', authRequired, adminRequired, (req, res) => {
+  const targetUserId = parseInt(req.body.userId, 10);
+  const info = db.prepare('DELETE FROM saves WHERE user_id = ?').run(targetUserId);
+  cloudDeleteSaveByUserId(targetUserId);
+  res.json({ ok: true, deleted: info.changes > 0 });
+});
+
+app.get('/api/admin/export-backup', authRequired, adminRequired, (req, res) => {
+  const users = db.prepare('SELECT id, username, role, pending_silver, created_at FROM users ORDER BY id ASC').all();
+  const saves = db.prepare('SELECT user_id, char_name, race, day, total_lv, story_ch, silver, loc, updated_at, save_json FROM saves ORDER BY user_id ASC').all();
+  const guilds = db.prepare('SELECT * FROM guilds ORDER BY id ASC').all();
+  res.json({
+    exportedAt: new Date().toISOString(),
+    dbPath: path.join(DATA_DIR, 'hoang_nguyen.db'),
+    users,
+    saves: saves.map(s => ({ ...s, save: JSON.parse(s.save_json || '{}'), save_json: undefined })),
+    guilds
   });
 });
 
@@ -522,6 +793,7 @@ app.post('/api/save', authRequired, (req, res) => {
     String(p.loc || 'frontier'),
     saveStr
   );
+  cloudSyncSaveByUserId(req.user.id);
 
   res.json({ ok: true, totalLv, updatedAt: new Date().toISOString() });
 });
@@ -997,8 +1269,8 @@ setInterval(() => {
   io.emit('world:notice', { text: `[BIẾN ĐỘNG TOÀN SERVER] ${next.crisis.name} vừa bùng phát tại vùng ${next.region}!` });
 }, 15 * 60 * 1000);
 
-// ==================== 7E. API SÒNG BẠC ONLINE ĐẤU VỚI BẠN BÈ (XÌ DÁCH & TAY ĐÔI PVP) ====================
-function serverDealXiDachHand() {
+// ==================== 7E. API SÒNG BẠC ONLINE ĐẤU VỚI BẠN BÈ (XÌ DÁCH 1v1 / CO-OP BOT · TIẾN LÊN 2-4 TỤ · TAY ĐÔI) ====================
+function serverBuildDeck() {
   const suits = ['♠', '♥', '♦', '♣'];
   const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
   const deck = [];
@@ -1007,32 +1279,92 @@ function serverDealXiDachHand() {
     const j = Math.floor(Math.random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
-  const evalHand = (cards) => {
-    const isTen = (r) => ['10', 'J', 'Q', 'K'].includes(r);
-    if (cards.length === 2 && cards[0].r === 'A' && cards[1].r === 'A') return { pts: 21, rank: 5, label: 'XÌ BÀNG (AA)' };
-    if (cards.length === 2 && ((cards[0].r === 'A' && isTen(cards[1].r)) || (cards[1].r === 'A' && isTen(cards[0].r)))) return { pts: 21, rank: 4, label: 'XÌ DÁCH' };
-    let base = 0, aces = 0;
-    for (const c of cards) { if (c.r === 'A') aces++; else if (isTen(c.r)) base += 10; else base += parseInt(c.r, 10); }
-    let best = base + aces;
-    if (aces > 0) {
-      const choices = cards.length === 2 ? [11, 10, 1] : [10, 1];
-      let poss = [base];
-      for (let a = 0; a < aces; a++) { const nx = []; for (const p of poss) for (const v of choices) nx.push(p + v); poss = [...new Set(nx)]; }
-      const valid = poss.filter(v => v <= 21);
-      best = valid.length ? Math.max(...valid) : Math.min(...poss);
-    }
-    if (best > 21) return { pts: best, rank: 0, label: `QUẮC (${best})` };
-    if (cards.length >= 5) return { pts: best, rank: 3, label: `NGŨ LINH (${best})` };
-    return { pts: best, rank: 2, label: `${best} điểm` };
-  };
-  const drawFor = () => {
+  return deck;
+}
+
+function serverEvalXiDach(cards) {
+  const isTen = (r) => ['10', 'J', 'Q', 'K'].includes(r);
+  if (cards.length === 2 && cards[0].r === 'A' && cards[1].r === 'A') return { pts: 21, rank: 5, label: 'XÌ BÀNG (AA)' };
+  if (cards.length === 2 && ((cards[0].r === 'A' && isTen(cards[1].r)) || (cards[1].r === 'A' && isTen(cards[0].r)))) return { pts: 21, rank: 4, label: 'XÌ DÁCH' };
+  let base = 0, aces = 0;
+  for (const c of cards) { if (c.r === 'A') aces++; else if (isTen(c.r)) base += 10; else base += parseInt(c.r, 10); }
+  let best = base + aces;
+  if (aces > 0) {
+    const choices = cards.length === 2 ? [11, 10, 1] : [10, 1];
+    let poss = [base];
+    for (let a = 0; a < aces; a++) { const nx = []; for (const p of poss) for (const v of choices) nx.push(p + v); poss = [...new Set(nx)]; }
+    const valid = poss.filter(v => v <= 21);
+    best = valid.length ? Math.max(...valid) : Math.min(...poss);
+  }
+  if (best > 21) return { pts: best, rank: 0, label: `QUẮC (${best})` };
+  if (cards.length >= 5) return { pts: best, rank: 3, label: `NGŨ LINH (${best})` };
+  return { pts: best, rank: 2, label: `${best} điểm` };
+}
+
+function serverCompareXiDach(a, b) {
+  if (a.rank === 0 && b.rank === 0) return 0; // Cùng quắc hòa
+  if (a.rank > b.rank) return 1;
+  if (a.rank < b.rank) return -1;
+  if (a.rank === 3 && b.rank === 3) return a.pts < b.pts ? 1 : (a.pts > b.pts ? -1 : 0); // Ngũ linh ít điểm hơn thắng
+  return a.pts > b.pts ? 1 : (a.pts < b.pts ? -1 : 0);
+}
+
+function serverDealXiDachHand(includeBotDealer = false) {
+  const deck = serverBuildDeck();
+  const drawFor = (minStop = 16) => {
     const cards = [deck.pop(), deck.pop()];
-    let ev = evalHand(cards);
-    while (ev.rank === 2 && ev.pts < 16 && cards.length < 5) { cards.push(deck.pop()); ev = evalHand(cards); }
+    let ev = serverEvalXiDach(cards);
+    while (ev.rank === 2 && ev.pts < minStop && cards.length < 5) { cards.push(deck.pop()); ev = serverEvalXiDach(cards); }
     return { cards, ev };
   };
-  return { host: drawFor(), guest: drawFor() };
+  const host = drawFor(16);
+  const guest = drawFor(16);
+  const botDealer = includeBotDealer ? drawFor(16) : null;
+  return { host, guest, botDealer };
 }
+
+function serverRunTienLenMatch(seatDefs) {
+  const deck = serverBuildDeck();
+  const TL_R = ['3','4','5','6','7','8','9','10','J','Q','K','A','2'];
+  const TL_S = ['♠','♣','♦','♥'];
+  const wOf = (c) => TL_R.indexOf(c.r) * 4 + TL_S.indexOf(c.s);
+  const sortH = (h) => h.slice().sort((a, b) => wOf(a) - wOf(b));
+  const seats = seatDefs.map((s, idx) => ({ ...s, hand: sortH(deck.slice(idx * 13, (idx + 1) * 13)), passed: false }));
+
+  // Mô phỏng nhanh ván Tiến Lên đầy đủ theo luật chặt bài trên bàn (tối đa 200 lượt)
+  let turn = 0;
+  let tableW = -1;
+  let tableOwner = -1;
+  let rounds = 0;
+  while (rounds < 200) {
+    rounds++;
+    const cur = seats[turn];
+    if (cur.passed) {
+      turn = (turn + 1) % seats.length;
+      continue;
+    }
+    if (turn === tableOwner) {
+      tableW = -1;
+      seats.forEach(s => s.passed = false);
+    }
+    const idx = tableW < 0 ? 0 : cur.hand.findIndex(c => wOf(c) > tableW);
+    if (idx >= 0) {
+      const card = cur.hand.splice(idx, 1)[0];
+      tableW = wOf(card);
+      tableOwner = turn;
+      if (cur.hand.length === 0) {
+        return { winnerSeat: cur, standings: seats.map(s => ({ name: s.name, role: s.role, left: s.hand.length })) };
+      }
+    } else {
+      cur.passed = true;
+    }
+    turn = (turn + 1) % seats.length;
+  }
+  seats.sort((a, b) => a.hand.length - b.hand.length);
+  return { winnerSeat: seats[0], standings: seats.map(s => ({ name: s.name, role: s.role, left: s.hand.length })) };
+}
+
+const VALID_CASINO_TYPES = new Set(['xidach', 'xidach_pvp', 'xidach_bot', 'tienlen_pvp', 'tienlen_2p2b', 'tienlen_3p1b', 'duel']);
 
 app.get('/api/casino/rooms', authRequired, (req, res) => {
   const openRooms = db.prepare(`
@@ -1053,7 +1385,8 @@ app.get('/api/casino/rooms', authRequired, (req, res) => {
 });
 
 app.post('/api/casino/rooms', authRequired, (req, res) => {
-  const gameType = req.body.gameType === 'duel' ? 'duel' : 'xidach';
+  const rawType = String(req.body.gameType || 'xidach_pvp');
+  const gameType = VALID_CASINO_TYPES.has(rawType) ? rawType : 'xidach_pvp';
   const betSilver = Math.max(5, Math.min(500, parseInt(req.body.betSilver, 10) || 20));
   const targetUsername = String(req.body.targetUsername || '').trim().slice(0, 24);
   const hostName = String(req.body.charName || req.user.username).slice(0, 32);
@@ -1085,31 +1418,69 @@ app.post('/api/casino/rooms/:id/join', authRequired, (req, res) => {
     const rake = Math.max(1, Math.floor(rm.bet_silver * 0.05));
     let winner = 'draw', summary = '';
     let detail = {};
-    if (rm.game_type === 'xidach') {
-      const dealt = serverDealXiDachHand();
+    let winPayout = rm.bet_silver * 2 - rake;
+    let hostPendingAdd = 0;
+    let guestClientPayout = 0;
+
+    if (rm.game_type === 'xidach_bot') {
+      // Cả 2 đều là Người Chơi, Bot Bảo Phúc làm Nhà Cái!
+      const dealt = serverDealXiDachHand(true);
+      const h = dealt.host.ev, g = dealt.guest.ev, b = dealt.botDealer.ev;
+      const hVsB = serverCompareXiDach(h, b);
+      const gVsB = serverCompareXiDach(g, b);
+      hostPendingAdd = hVsB > 0 ? (rm.bet_silver * 2 - rake) : (hVsB === 0 ? rm.bet_silver : 0);
+      guestClientPayout = gVsB > 0 ? (rm.bet_silver * 2 - rake) : (gVsB === 0 ? rm.bet_silver : 0);
+      winner = (hVsB > 0 && gVsB > 0) ? 'both' : hVsB > 0 ? 'host' : gVsB > 0 ? 'guest' : (hVsB === 0 || gVsB === 0) ? 'draw' : 'bot';
+      detail = {
+        mode: 'xidach_bot',
+        hostCards: dealt.host.cards, hostLabel: h.label, hostRes: hVsB,
+        guestCards: dealt.guest.cards, guestLabel: g.label, guestRes: gVsB,
+        botCards: dealt.botDealer.cards, botLabel: b.label
+      };
+      summary = `[Cùng Bạn vs Bot Cái] ${rm.host_name} (${h.label}) & ${guestName} (${g.label}) vs Bot Cái (${b.label})`;
+    } else if (rm.game_type === 'xidach' || rm.game_type === 'xidach_pvp') {
+      // Solo 1v1 trực tiếp với bạn bè!
+      const dealt = serverDealXiDachHand(false);
       const h = dealt.host.ev, g = dealt.guest.ev;
-      if (h.rank > g.rank || (h.rank === g.rank && h.pts > g.pts)) winner = 'host';
-      else if (g.rank > h.rank || (g.rank === h.rank && g.pts > h.pts)) winner = 'guest';
-      else winner = 'draw';
-      detail = { hostCards: dealt.host.cards, hostLabel: h.label, guestCards: dealt.guest.cards, guestLabel: g.label };
-      summary = `${rm.host_name} (${h.label}) vs ${guestName} (${g.label})`;
+      const cmp = serverCompareXiDach(h, g);
+      winner = cmp > 0 ? 'host' : cmp < 0 ? 'guest' : 'draw';
+      if (winner === 'host') hostPendingAdd = winPayout;
+      else if (winner === 'guest') guestClientPayout = winPayout;
+      else { hostPendingAdd = rm.bet_silver; guestClientPayout = rm.bet_silver; }
+      detail = { mode: 'xidach_pvp', hostCards: dealt.host.cards, hostLabel: h.label, guestCards: dealt.guest.cards, guestLabel: g.label };
+      summary = `[Xì Dách 1v1] ${rm.host_name} (${h.label}) vs ${guestName} (${g.label})`;
+    } else if (rm.game_type === 'tienlen_pvp' || rm.game_type === 'tienlen_2p2b' || rm.game_type === 'tienlen_3p1b') {
+      const seatDefs = [
+        { name: rm.host_name, role: 'host' },
+        { name: guestName, role: 'guest' }
+      ];
+      if (rm.game_type === 'tienlen_2p2b') {
+        seatDefs.push({ name: 'Bot Bảo Phúc', role: 'bot' }, { name: 'Bot Lão Hắc', role: 'bot' });
+      } else if (rm.game_type === 'tienlen_3p1b') {
+        seatDefs.push({ name: 'Bot Mỹ Nhân', role: 'bot' });
+      }
+      const tlRes = serverRunTienLenMatch(seatDefs);
+      const seatN = seatDefs.length;
+      winPayout = rm.bet_silver * seatN - rake;
+      winner = tlRes.winnerSeat.role; // 'host' | 'guest' | 'bot'
+      if (winner === 'host') hostPendingAdd = winPayout;
+      else if (winner === 'guest') guestClientPayout = winPayout;
+      detail = { mode: rm.game_type, seatCount: seatN, winnerName: tlRes.winnerSeat.name, standings: tlRes.standings };
+      const modeLabel = rm.game_type === 'tienlen_pvp' ? 'Tiến Lên 1v1' : (rm.game_type === 'tienlen_2p2b' ? 'Tiến Lên 2P+2Bot' : 'Tiến Lên 3 Tụ');
+      summary = `[${modeLabel}] ${tlRes.winnerSeat.name} về nhất! (${tlRes.standings.map(s => `${s.name}:${s.left} lá`).join(' · ')})`;
     } else {
       const hp = Math.floor(Math.random() * 83) + 18;
       const gp = Math.floor(Math.random() * 83) + 18;
       winner = hp > gp ? 'host' : gp > hp ? 'guest' : 'draw';
+      if (winner === 'host') hostPendingAdd = winPayout;
+      else if (winner === 'guest') guestClientPayout = winPayout;
+      else { hostPendingAdd = rm.bet_silver; guestClientPayout = rm.bet_silver; }
       detail = { hostPower: hp, guestPower: gp };
       summary = `${rm.host_name} (Lực ${hp}) vs ${guestName} (Lực ${gp})`;
     }
 
-    const winPayout = rm.bet_silver * 2 - rake;
-    let guestClientPayout = 0;
-    if (winner === 'host') {
-      db.prepare(`UPDATE users SET pending_silver = pending_silver + ? WHERE id = ?`).run(winPayout, rm.host_id);
-    } else if (winner === 'guest') {
-      guestClientPayout = winPayout;
-    } else {
-      db.prepare(`UPDATE users SET pending_silver = pending_silver + ? WHERE id = ?`).run(rm.bet_silver, rm.host_id);
-      guestClientPayout = rm.bet_silver;
+    if (hostPendingAdd > 0) {
+      db.prepare(`UPDATE users SET pending_silver = pending_silver + ? WHERE id = ?`).run(hostPendingAdd, rm.host_id);
     }
 
     const resultObj = { winner, rake, winPayout, summary, detail };
@@ -1119,7 +1490,7 @@ app.post('/api/casino/rooms/:id/join', authRequired, (req, res) => {
     db.exec('COMMIT');
 
     io.emit('casino:update');
-    io.emit('world:notice', { text: `[Sòng Bạc Online] ${summary} — ${winner === 'draw' ? 'Hòa hoàn cược!' : (winner === 'host' ? rm.host_name : guestName) + ' thắng ' + winPayout + ' Bạc!'}` });
+    io.emit('world:notice', { text: `[Sòng Bạc Online] ${summary}` });
     res.json({ ok: true, result: resultObj, guestClientPayout, betSilver: rm.bet_silver });
   } catch (e) {
     try { db.exec('ROLLBACK'); } catch (_) {}
@@ -1137,7 +1508,9 @@ app.post('/api/casino/rooms/:id/cancel', authRequired, (req, res) => {
   res.json({ ok: true, refund: rm.bet_silver });
 });
 
-function startServer(port = PORT) {
+async function startServer(port = PORT) {
+  await restoreFromSupabaseOnBoot();
+  ensureSeedAdminAccount();
   return new Promise((resolve) => {
     server.listen(port, '127.0.0.1', () => {
       const addr = server.address();
@@ -1149,8 +1522,11 @@ function startServer(port = PORT) {
 }
 
 if (require.main === module) {
-  server.listen(PORT, () => {
-    console.log(`Hoang Nguyen Liet Gioi Online Server running at http://localhost:${PORT}`);
+  restoreFromSupabaseOnBoot().finally(() => {
+    ensureSeedAdminAccount();
+    server.listen(PORT, () => {
+      console.log(`Hoang Nguyen Liet Gioi Online Server running at http://localhost:${PORT}`);
+    });
   });
 }
 

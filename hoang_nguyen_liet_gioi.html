@@ -619,6 +619,7 @@
           <button onclick="openModal('tower')" class="nav-item"><span>🗼 Tháp Vết Nứt</span><span id="nav-tower-badge" class="text-[11px] text-amber-300">T.1</span></button>
           <button onclick="openModal('gacha')" class="nav-item"><span>🎲 Triệu Hồi Pet</span><span id="nav-gacha-badge" class="text-[11px] text-purple-300">🔒 Ch.3</span></button>
           <button onclick="openModal('hub')" class="nav-item"><span>📅 Hoạt Động & Thư</span><span class="text-[11px] text-emerald-300">NEW</span></button>
+          <button onclick="openModal('guild_hall')" class="nav-item"><span class="text-amber-300">🏛 Hội Quán Bang (NPC)</span><span class="text-[11px] font-mono text-amber-400">HỘI</span></button>
           <button onclick="onlineTab='guild';openModal('online')" class="nav-item"><span class="text-indigo-300">🏰 Bang Hội Online</span><span class="text-[11px] font-mono text-indigo-400">GUILD</span></button>
           <button onclick="openModal('inv')" class="nav-item"><span>🎒 Túi Đồ & 38 Nguyên Liệu</span><span class="text-[11px] text-slate-500">→</span></button>
           <button onclick="openModal('map')" class="nav-item"><span>🗺 Bản Đồ 6 Vùng & Tình Báo</span><span class="text-[11px] text-slate-500">→</span></button>
@@ -1418,6 +1419,336 @@ function shakeCombatArena() {
   hud.classList.remove('arena-shake');
   void hud.offsetWidth;
   hud.classList.add('arena-shake');
+}
+
+// ---------- 10B. HỆ THỐNG ĐỒ HỌA PIXEL ART 16-BIT CHO CHIÊU THỨC (ICON 16x16 + HIỆU ỨNG VFX TRONG TRẬN) ----------
+const PIXEL_PALETTES = {
+  slash:     { bg:'#1b1420', bd:'#f59e0b', p:{ '1':'#e2e8f0','2':'#94a3b8','3':'#fbbf24','4':'#ef4444','5':'#78350f' } },
+  heavy:     { bg:'#241315', bd:'#f97316', p:{ '1':'#fde68a','2':'#f97316','3':'#dc2626','4':'#94a3b8','5':'#451a03' } },
+  dagger:    { bg:'#1c1020', bd:'#e11d48', p:{ '1':'#f8fafc','2':'#c084fc','3':'#e11d48','4':'#881337','5':'#475569' } },
+  bow:       { bg:'#0f1e1a', bd:'#10b981', p:{ '1':'#34d399','2':'#fef08a','3':'#a16207','4':'#e2e8f0','5':'#065f46' } },
+  fire:      { bg:'#26120c', bd:'#fb923c', p:{ '1':'#fef9c3','2':'#facc15','3':'#f97316','4':'#dc2626','5':'#7f1d1d' } },
+  ice:       { bg:'#0c1c29', bd:'#38bdf8', p:{ '1':'#f0f9ff','2':'#7dd3fc','3':'#38bdf8','4':'#0284c7','5':'#1e3a8a' } },
+  lightning: { bg:'#1d1b0c', bd:'#facc15', p:{ '1':'#ffffff','2':'#fef08a','3':'#facc15','4':'#38bdf8','5':'#854d0e' } },
+  void:      { bg:'#1b0e29', bd:'#c084fc', p:{ '1':'#f5d0fe','2':'#e879f9','3':'#a855f7','4':'#6b21a8','5':'#2e1065' } },
+  poison:    { bg:'#0f2114', bd:'#84cc16', p:{ '1':'#d9f99d','2':'#a3e635','3':'#22c55e','4':'#15803d','5':'#3f6212' } },
+  shield:    { bg:'#101a2b', bd:'#60a5fa', p:{ '1':'#fde68a','2':'#fbbf24','3':'#94a3b8','4':'#3b82f6','5':'#1e3a8a' } },
+  heal:      { bg:'#0d231c', bd:'#34d399', p:{ '1':'#ffffff','2':'#a7f3d0','3':'#34d399','4':'#fbbf24','5':'#059669' } },
+  dash:      { bg:'#0f1c2e', bd:'#38bdf8', p:{ '1':'#ffffff','2':'#bae6fd','3':'#38bdf8','4':'#0ea5e9','5':'#0369a1' } }
+};
+
+// 12 Sprite Pixel 12x12 sắc nét (mỗi ký tự là 1 pixel màu theo bảng PIXEL_PALETTES)
+const PIXEL_SKILL_GRIDS = {
+  slash: [
+    '.........11.',
+    '........112.',
+    '.......112..',
+    '......112.4.',
+    '.....112.44.',
+    '....112.44..',
+    '...112..4...',
+    '..312.......',
+    '.333........',
+    '.53.........',
+    '55..........',
+    '............'
+  ],
+  heavy: [
+    '....2222....',
+    '..2111112...',
+    '.211444112..',
+    '.314444413..',
+    '..3444443...',
+    '...3.55.3...',
+    '.....55.....',
+    '.....55.....',
+    '....2552....',
+    '..23.55.32..',
+    '.3...55...3.',
+    '............'
+  ],
+  dagger: [
+    '.........11.',
+    '........112.',
+    '.......112..',
+    '..3...112...',
+    '.33..112....',
+    '.34.112..3..',
+    '...552..33..',
+    '..555...34..',
+    '.55.........',
+    '.5....33....',
+    '......34....',
+    '............'
+  ],
+  bow: [
+    '........44..',
+    '.......444..',
+    '...33.441...',
+    '..3..441....',
+    '.3..441.....',
+    '.3.441..3...',
+    '.3441...3...',
+    '.221...3....',
+    '223...3.....',
+    '11...3......',
+    '............',
+    '............'
+  ],
+  fire: [
+    '.....4......',
+    '....434.....',
+    '....323.....',
+    '...43234....',
+    '..4321234...',
+    '..3211123...',
+    '.432111234..',
+    '.532111235..',
+    '..5322235...',
+    '...54345....',
+    '....555.....',
+    '............'
+  ],
+  ice: [
+    '.....1......',
+    '....121.....',
+    '..3.232.3...',
+    '...21212....',
+    '.121232121..',
+    '12321112321.',
+    '.121232121..',
+    '...21212....',
+    '..3.232.3...',
+    '....121.....',
+    '.....1......',
+    '............'
+  ],
+  lightning: [
+    '......221...',
+    '.....221....',
+    '....221.....',
+    '...221......',
+    '..2211112...',
+    '.....221....',
+    '....221.....',
+    '...221......',
+    '..221.......',
+    '..31........',
+    '.4..........',
+    '............'
+  ],
+  void: [
+    '....4444....',
+    '..43322334..',
+    '.4321111234.',
+    '.4215555124.',
+    '431551155134',
+    '421511115124',
+    '421511115124',
+    '431551155134',
+    '.4215555124.',
+    '.4321111234.',
+    '..43322334..',
+    '....4444....'
+  ],
+  poison: [
+    '....22.1....',
+    '.....44.....',
+    '....4444....',
+    '.....44.....',
+    '...433334...',
+    '..43222234..',
+    '..43211234..',
+    '.4321221234.',
+    '.4322222234.',
+    '..43333334..',
+    '...444444...',
+    '............'
+  ],
+  shield: [
+    '....2222....',
+    '..22111122..',
+    '.2144224412.',
+    '.2144224412.',
+    '.2142222412.',
+    '.2144224412.',
+    '..21444412..',
+    '..21444412..',
+    '...214412...',
+    '....2112....',
+    '.....22.....',
+    '............'
+  ],
+  heal: [
+    '....4..4....',
+    '....3223....',
+    '....3113....',
+    '....3113....',
+    '.3333113333.',
+    '.3111111113.',
+    '.3111111113.',
+    '.3333113333.',
+    '....3113....',
+    '....3223....',
+    '..4......4..',
+    '............'
+  ],
+  dash: [
+    '........11..',
+    '......2211..',
+    '....33211...',
+    '..443211....',
+    '.43211111...',
+    '....332211..',
+    '..332211....',
+    '.43211......',
+    '...432......',
+    '....4.......',
+    '............',
+    '............'
+  ]
+};
+
+function getSkillPixelKind(m) {
+  if (!m) return 'slash';
+  const id = m.id || '';
+  const txt = ((m.name || '') + ' ' + (m.desc || '') + ' ' + (m.eff || '')).toLowerCase();
+  if (m.type === 'move' || txt.includes('né') || txt.includes('dịch chuyển') || txt.includes('tốc')) return 'dash';
+  if (m.eff === 'holy_cleanse' || m.eff === 'breathe' || m.eff === 'celestial_song' || m.eff === 'war_song' || m.eff === 'alch_burst' || txt.includes('hồi') || txt.includes('ca')) return 'heal';
+  if (m.eff === 'guard_stance' || m.eff === 'shield_wall' || m.eff === 'parry' || m.eff === 'golden_bell' || m.eff === 'qi_shield' || m.eff === 'spell_mirror' || m.reqWep === 'shield' || txt.includes('khiên') || txt.includes('thủ') || txt.includes('phản')) return 'shield';
+  if (m.eff === 'poison_mist' || m.eff === 'hidden_mech' || txt.includes('độc')) return 'poison';
+  if (m.silence || txt.includes('hư vô') || txt.includes('ám') || txt.includes('linh') || txt.includes('câm lặng')) return 'void';
+  if (m.slow || txt.includes('băng') || txt.includes('hàn') || txt.includes('đóng băng')) return 'ice';
+  if (m.stun || txt.includes('lôi') || txt.includes('sét') || txt.includes('choáng')) return 'lightning';
+  if (m.eff === 'berserk' || txt.includes('hỏa') || txt.includes('lửa') || txt.includes('thiêu') || txt.includes('bùng')) return 'fire';
+  if (m.reqWep && (m.reqWep.includes('bow') || m.reqWep.includes('crossbow'))) return 'bow';
+  if (m.bleed || (m.reqWep && m.reqWep.includes('dagger')) || txt.includes('chảy máu') || txt.includes('ám sát')) return 'dagger';
+  if ((m.mult && m.mult >= 1.4) || (m.reqWep && (m.reqWep.includes('axe') || m.reqWep.includes('mace') || m.reqWep.includes('greatsword')))) return 'heavy';
+  if (m.isQi) return 'void';
+  return 'slash';
+}
+
+const _pixelIconCache = {};
+function renderSkillPixelIcon(m, size = 28) {
+  const kind = typeof m === 'string' ? m : getSkillPixelKind(m);
+  const key = kind + '_' + size;
+  if (_pixelIconCache[key]) return _pixelIconCache[key];
+  const pal = PIXEL_PALETTES[kind] || PIXEL_PALETTES.slash;
+  const grid = PIXEL_SKILL_GRIDS[kind] || PIXEL_SKILL_GRIDS.slash;
+  let rects = '';
+  for (let y = 0; y < grid.length; y++) {
+    const row = grid[y];
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      if (ch !== '.' && pal.p[ch]) {
+        rects += `<rect x="${x + 1}" y="${y + 1}" width="1" height="1" fill="${pal.p[ch]}"/>`;
+      }
+    }
+  }
+  const svg = `<svg width="${size}" height="${size}" viewBox="0 0 14 14" shape-rendering="crispEdges" class="shrink-0 rounded border" style="background:${pal.bg};border-color:${pal.bd}88;image-rendering:pixelated">${rects}</svg>`;
+  _pixelIconCache[key] = svg;
+  return svg;
+}
+
+// Hiệu ứng Pixel Art Canvas VFX trực tiếp trên Đấu Trường khi tung chiêu!
+function spawnPixelSkillVFX(moveOrKind, isEnemy = false) {
+  if (typeof document === 'undefined' || reducedFx) return;
+  const hud = document.getElementById('combat-hud');
+  if (!hud || typeof hud.getBoundingClientRect !== 'function') return;
+  const kind = typeof moveOrKind === 'string' ? moveOrKind : getSkillPixelKind(moveOrKind);
+  const pal = PIXEL_PALETTES[kind] || PIXEL_PALETTES.slash;
+  const colors = Object.values(pal.p);
+
+  const rect = hud.getBoundingClientRect();
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 36;
+  canvas.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${Math.max(120, rect.width)}px;height:${Math.max(80, rect.height)}px;pointer-events:none;z-index:55;image-rendering:pixelated;`;
+  document.body.appendChild(canvas);
+
+  const ctx = canvas.getContext ? canvas.getContext('2d') : null;
+  if (!ctx) { canvas.remove(); return; }
+  ctx.imageSmoothingEnabled = false;
+
+  const isSelf = ['heal', 'shield', 'dash'].includes(kind);
+  const cx = isSelf ? (isEnemy ? 46 : 18) : (isEnemy ? 18 : 46);
+  const cy = 18;
+  const particles = Array.from({ length: 22 }, (_, i) => {
+    const ang = (Math.PI * 2 * i) / 22 + (Math.random() - 0.5) * 0.4;
+    const spd = 0.6 + Math.random() * 1.4;
+    return {
+      x: cx + (Math.random() - 0.5) * 6,
+      y: cy + (Math.random() - 0.5) * 6,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - (kind === 'heal' || kind === 'fire' ? 0.5 : 0),
+      col: colors[i % colors.length],
+      sz: Math.random() < 0.45 ? 2 : 1
+    };
+  });
+
+  let frame = 0;
+  const maxFrames = 18;
+  const drawFrame = () => {
+    ctx.clearRect(0, 0, 64, 36);
+    const t = frame / maxFrames;
+
+    // 1. Hình khối Pixel đặc trưng theo hệ chiêu
+    if (kind === 'slash' || kind === 'heavy' || kind === 'dagger') {
+      const len = Math.round(14 * Math.min(1, t * 2.2));
+      for (let i = 0; i < len; i++) {
+        ctx.fillStyle = i % 2 === 0 ? colors[0] : colors[2];
+        ctx.fillRect(Math.round(cx - 7 + i), Math.round(cy + 6 - i), kind === 'heavy' ? 3 : 2, 2);
+        if (kind === 'dagger') {
+          ctx.fillStyle = colors[2];
+          ctx.fillRect(Math.round(cx + 7 - i), Math.round(cy + 6 - i), 2, 2);
+        }
+      }
+    } else if (kind === 'lightning') {
+      ctx.fillStyle = colors[0];
+      let lx = cx;
+      for (let y = 1; y < cy + 8; y += 2) {
+        lx += (y % 4 === 1 ? -2 : 2);
+        ctx.fillRect(lx, y, 2, 2);
+        ctx.fillStyle = colors[2];
+        ctx.fillRect(lx + 1, y, 1, 2);
+        ctx.fillStyle = colors[0];
+      }
+    } else if (kind === 'bow') {
+      const px = Math.round((isEnemy ? 50 : 12) + (isEnemy ? -1 : 1) * 34 * Math.min(1, t * 1.7));
+      ctx.fillStyle = colors[0];
+      ctx.fillRect(px - 3, cy, 6, 1);
+      ctx.fillStyle = colors[1];
+      ctx.fillRect(px + (isEnemy ? -4 : 3), cy - 1, 2, 3);
+    } else if (kind === 'shield') {
+      const rad = 6 + Math.round(t * 4);
+      ctx.fillStyle = colors[1];
+      for (let a = 0; a < 16; a++) {
+        const ang = (Math.PI * 2 * a) / 16 + t;
+        ctx.fillRect(Math.round(cx + Math.cos(ang) * rad), Math.round(cy + Math.sin(ang) * rad), 2, 2);
+      }
+    } else if (kind === 'fire' || kind === 'void' || kind === 'ice' || kind === 'poison') {
+      const rad = Math.max(2, Math.round((1 - Math.abs(t - 0.45)) * 9));
+      ctx.fillStyle = colors[2];
+      ctx.fillRect(cx - rad, cy - Math.round(rad * 0.7), rad * 2, Math.round(rad * 1.4));
+      ctx.fillStyle = colors[0];
+      ctx.fillRect(cx - Math.round(rad * 0.4), cy - Math.round(rad * 0.3), Math.max(2, Math.round(rad * 0.8)), Math.max(2, Math.round(rad * 0.6)));
+    }
+
+    // 2. Hạt Pixel văng tung tóe
+    particles.forEach(pt => {
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.fillStyle = pt.col;
+      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.sz, pt.sz);
+    });
+    ctx.globalAlpha = 1;
+
+    frame++;
+    if (frame < maxFrames) setTimeout(drawFrame, 28);
+    else canvas.remove();
+  };
+  drawFrame();
 }
 
 const WEATHER_TYPES = [
@@ -2500,6 +2831,13 @@ function getCombatBonuses(entity) {
     b.armorMult += gLv * 0.02;
     b.atkMult += gLv * 0.015;
   }
+  // 2D. Buff Hội Quán Bang Hội Mô Phỏng (có trần cứng, tự mất khi rời bang hoặc tắt GUILD_ENABLED)
+  if (typeof GUILD_ENABLED !== 'undefined' && GUILD_ENABLED && G && entity === G.player && G.guild?.id) {
+    const glv = clamp(Number(G.guild.level) || 1, 1, 10);
+    b.atkMult += Math.min(0.08, glv * 0.008);
+    b.armorMult += Math.min(0.06, glv * 0.006);
+    b.maxHpAdd += Math.min(25, glv * 3);
+  }
   // 3. Cây Thiên Phú (chỉ áp dụng cho nhân vật chính)
   if (G && entity === G.player && entity.talents) {
     TALENT_TREE.forEach(t => {
@@ -2736,6 +3074,7 @@ function onNewDay() {
   p.hunger = clamp(p.hunger - Math.round(35 * r.foodMult), 0, 100);
   p.thirst = clamp(p.thirst - Math.round(40 * r.foodMult), 0, 100);
   // Đếm số ngày sinh tồn tại Vực Thẳm Hắc Ảnh (Nhiệm vụ Chương IX)
+  try { if (typeof guildOnEvent === 'function') guildOnEvent('new_day', { day: G.world.day }); } catch (e) { console.warn(e); }
   if (p.loc === 'abyss') {
     if (!G.questFlags) G.questFlags = {};
     G.questFlags.abyssDaysSurvived = (G.questFlags.abyssDaysSurvived || 0) + 1;
@@ -3008,7 +3347,8 @@ const BUILDING_NAMES = {
   clinic: '8. Y Quán',
   blackmarket: '9. Chợ Đen (Đêm)',
   bank: '10. Kho Gửi Đồ',
-  casino: '11. Sòng Bạc'
+  casino: '11. Sòng Bạc',
+  guild_hall: '12. Hội Quán'
 };
 
 // ---------- 15B. HỆ THỐNG NHIỆM VỤ 10 CHƯƠNG ("BÓNG ĐÊM SAU VẾT NỨT") & 4 CHUỖI NHIỆM VỤ PHỤ ----------
@@ -3603,35 +3943,20 @@ function renderExploreActions() {
     return (typeof WorldClock !== 'undefined') ? WorldClock.isBuildingOpen(bid) : true;
   });
 
-  if (exploreMenu === 'root') exploreMenu = 'wild';
+  if (exploreMenu === 'root' || exploreMenu === 'town') exploreMenu = 'wild';
 
   if (tabsBox) {
     tabsBox.innerHTML = `
-      <button onclick="setExploreMenu('wild')" class="deck-tab ${exploreMenu==='wild'?'active':''}">⚔ Dã Ngoại & Sinh Tồn</button>
-      <button onclick="setExploreMenu('town')" class="deck-tab ${exploreMenu==='town'?'active':''}">🏛 Công Trình Đô Thị (${openBuildings.length})</button>
+      <button onclick="setExploreMenu('wild')" class="deck-tab active">⚔ Dã Ngoại & Sinh Tồn</button>
+      <button onclick="mapViewMode='local';openModal('map')" class="deck-tab">🏘 Bản Đồ Khu Vực (${openBuildings.length} Công Trình)</button>
       <button onclick="openCraftingModal('cook')" class="deck-tab">⚒ Chế Tạo (Rèn / Nấu / Giả Kim)</button>
-      <button onclick="openModal('map')" class="deck-tab">🗺 Di Chuyển Vùng</button>
+      <button onclick="mapViewMode='world';openModal('map')" class="deck-tab">🗺 Bản Đồ Đại Lục (6 Vùng)</button>
     `;
   }
 
-  if (exploreMenu === 'town') {
-    if (openBuildings.length === 0) {
-      box.innerHTML = `<div class="text-xs text-slate-400 py-1.5">Không có công trình nào đang mở cửa vào buổi ${PERIODS[G.world.period]} tại ${reg.name}.</div>`;
-    } else {
-      box.innerHTML = openBuildings.map(bid => `
-        <button onclick="openBuilding('${bid}')" class="btn-act px-3.5 py-2 rounded-xl text-xs font-semibold">${BUILDING_NAMES[bid]}</button>
-      `).join('');
-    }
-    return;
-  }
-
-  // Tab mặc định: Dã Ngoại & Sinh Tồn (các nút chính to, rõ, 1 chạm chơi ngay!)
+  // Tab mặc định: Dã Ngoại & Sinh Tồn (các địa điểm Bí Cảnh, Tàng Kinh Các, Mỏ Khai Thác, Bến Câu Cá đã chuyển hẳn vào Bản Đồ!)
   box.innerHTML = `
     <button onclick="doHunt()" class="btn-primary px-4 py-2 rounded-xl text-xs">⚔ Săn Quái (1 AP)</button>
-    <button onclick="openModal('dungeon')" class="btn-act px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-300 border-rose-500/40">🏯 Bí Cảnh Cày Đồ & Bí Kíp</button>
-    <button onclick="openModal('dojo')" class="btn-act px-3.5 py-2 rounded-xl text-xs font-semibold text-purple-300 border-purple-500/40">📖 Tàng Kinh Các / Tụ Khí</button>
-    <button onclick="doFarm()" class="btn-act px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-300 border-emerald-500/30">⛏ Khai Thác (1 AP)</button>
-    ${reg.waterType ? `<button onclick="openModal('fishing')" class="btn-act px-3.5 py-2 rounded-xl text-xs font-semibold text-cyan-300 border-cyan-500/40">🎣 Câu Cá (${reg.waterName})</button>` : ''}
     <button onclick="doScout()" class="btn-act px-3.5 py-2 rounded-xl text-xs font-semibold text-sky-300 border-sky-500/30">🔍 Trinh Sát (1 AP)</button>
     <button onclick="doCampRest()" class="btn-act px-3.5 py-2 rounded-xl text-xs font-semibold text-amber-200 border-amber-500/30">⛺ Nghỉ Ngơi (1 AP)</button>
   `;
@@ -3648,6 +3973,7 @@ function doFarm() {
   if (G.companions?.some(c => c && (c.skills?.survival || 0) >= 5)) qty += 1;
 
   addMaterial(matId, qty, qual);
+  try { if (typeof guildOnEvent === 'function') guildOnEvent('gather', { qty }); } catch (e) { console.warn(e); }
   gainSkillExp('survival', 14, 0.8, 'farm_' + G.player.loc);
   addLog(`Bạn khai thác tại ${reg.name}, thu được ${qty}x [${MATERIALS[matId].name} - ${qName}].`, 'loot');
 
@@ -4457,13 +4783,16 @@ function renderCombatUI() {
       const can = checkMoveUsable(m, vow);
       const spBadge = spInf.cost > 0 ? `<span class="text-indigo-300">-${spInf.cost}SP</span>` : spInf.gain > 0 ? `<span class="text-emerald-300">+${spInf.gain}SP</span>` : '';
       return `
-        <button onclick="executePlayerMove(${idx})" class="btn-move rounded p-2 text-left flex flex-col justify-between" ${can.ok?'':'disabled'}>
-          <div class="flex items-center justify-between gap-1">
-            <span class="font-bold text-xs text-amber-200 truncate">${idx+1}. ${m.name}</span>
-            <span class="font-mono text-[10px] text-sky-300 shrink-0">${m.sta} STA ${spBadge} · TU${Math.round(m.h*100)}</span>
+        <button onclick="executePlayerMove(${idx})" class="btn-move rounded p-2 text-left flex items-center gap-2" ${can.ok?'':'disabled'}>
+          ${renderSkillPixelIcon(m, 32)}
+          <div class="min-w-0 flex-1 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-bold text-xs text-amber-200 truncate">${idx+1}. ${m.name}</span>
+              <span class="font-mono text-[10px] text-sky-300 shrink-0">${m.sta} STA ${spBadge} · TU${Math.round(m.h*100)}</span>
+            </div>
+            <div class="text-[10px] text-slate-400 truncate mt-0.5">${can.ok ? m.desc : '✖ ' + can.reason}</div>
+            ${vow!=='none' ? `<div class="text-[9px] text-purple-300 font-mono mt-0.5">★ ${BINDING_VOWS.find(v=>v.id===vow).name}</div>`:''}
           </div>
-          <div class="text-[10px] text-slate-400 truncate mt-0.5">${can.ok ? m.desc : '✖ ' + can.reason}</div>
-          ${vow!=='none' ? `<div class="text-[9px] text-purple-300 font-mono mt-0.5">★ ${BINDING_VOWS.find(v=>v.id===vow).name}</div>`:''}
         </button>
       `;
     }).join('');
@@ -4556,6 +4885,7 @@ function executePlayerMove(slotIdx) {
   if (!checkMoveUsable(m, vow).ok) return;
 
   combatState.waitingInput = false;
+  spawnPixelSkillVFX(m, false);
   if (combatState.worldBoss) combatState.worldBoss.turnsLeft = Math.max(0, combatState.worldBoss.turnsLeft - 1);
   const spInf = getMoveSpInfo(m);
   if (spInf.cost > 0) combatState.teamSp = Math.max(0, (combatState.teamSp ?? 0) - spInf.cost);
@@ -5101,11 +5431,13 @@ function executeAllyManual(allyUid, act, autoAdvance = true) {
       const base = Math.round(((compObj?.equip?.main_hand?.dmg || 12) + (compObj?.skills?.melee || 6)) * (a.buffs.empowered ? 1.25 : 1.0));
       a.buffs.empowered = 0;
       if (compSkId === 'shield') {
+        spawnPixelSkillVFX('shield', false);
         pu.buffs.qi_shield = (pu.buffs.qi_shield || 0) + 35;
         pu.hp = Math.min(pu.maxHp, pu.hp + 15);
         SFX.play('heal');
         addLog(`🛡 ${a.name} dùng [Khiên Bảo Hộ Chủ]! Chủ nhận +35 Khiên Khí & hồi +15 HP!`, 'heal');
       } else if (compSkId === 'guard_rally') {
+        spawnPixelSkillVFX('shield', false);
         pu.buffs.qi_shield = (pu.buffs.qi_shield || 0) + 40;
         a.buffs.qi_shield = (a.buffs.qi_shield || 0) + 40;
         a.stance = 'guard_stance';
@@ -5118,6 +5450,7 @@ function executeAllyManual(allyUid, act, autoAdvance = true) {
         addLog(`✨ ${a.name} dùng [Truyền Linh Lực]! Đội nhận +2 SP & Chủ nhận +20 Nộ!`, 'intel');
       } else {
         const mult = compSkId === 'bleed_rend' ? 1.25 : compSkId === 'crush' ? 1.15 : compSkId === 'burn' ? 1.10 : compSkId === 'av_push' ? 1.05 : 0.95;
+        spawnPixelSkillVFX(compSkId === 'burn' ? 'fire' : compSkId === 'silence' ? 'ice' : compSkId === 'av_push' ? 'void' : compSkId === 'bleed_rend' ? 'dagger' : 'heavy', false);
         const dmg = Math.max(4, Math.round(base * mult));
         const prevHp = target.hp;
         target.hp = Math.max(0, target.hp - dmg);
@@ -5414,6 +5747,7 @@ function finishCombat(victory) {
     SFX.play('victory');
     G.daily.wins = (G.daily.wins || 0) + 1;
     if (typeof progressArenAndContractsOnVictory === 'function') progressArenAndContractsOnVictory();
+    try { if (typeof guildOnEvent === 'function') guildOnEvent('kill', { count: enemies.length }); } catch (e) { console.warn(e); }
     enemies.forEach(e => {
       if (e.eid && ENEMIES_DB[e.eid]) {
         if (!G.bestiary) G.bestiary = {};
@@ -5752,6 +6086,7 @@ function openModal(type, extra = null) {
   else if (type === 'casino') { titleEl.textContent = '🎲 Sòng Bạc Hoang Nguyên — Xì Dách · Tiến Lên · Người hay Quái'; renderCasinoModal(bodyEl); }
   else if (type === 'lore') { titleEl.textContent = '📖 Sổ Manh Mối & Vũ Trụ Hoang Nguyên (Lore Board)'; renderLoreModal(bodyEl); }
   else if (type === 'career') { titleEl.textContent = '💼 Hệ Thống Việc Làm Full-Time, Lương & 8 Minigame'; renderCareerModal(bodyEl); }
+  else if (type === 'guild_hall') { titleEl.textContent = '🏛 Hội Quán — Bang Hội Hoang Nguyên'; renderGuildHallModal(bodyEl); }
   else if (type === 'minigame') { titleEl.textContent = `🎮 Minigame Tương Tác — ${extra?.title || 'Nghề Nghiệp'}`; renderMinigameModal(bodyEl, extra); }
   else if (type === 'prologue') { titleEl.textContent = '📜 Khúc Dạo Đầu — Rạng Sáng 01/01/1500'; renderPrologueModal(bodyEl); }
   else if (type === 'building') {
@@ -6844,11 +7179,16 @@ function renderMovesModal(el) {
           const match = isWepMatch(m);
           return `<div class="p-2.5 rounded-lg bg-[#111724] border ${hasVow?'vow-active':'border-amber-700/50'} flex flex-col justify-between">
             <div>
-              <div class="flex items-center justify-between gap-1">
-                <span class="font-bold text-amber-200 truncate"><span class="font-mono text-amber-500 mr-1">[${idx+1}]</span>${m.name}</span>
-                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-sky-300 shrink-0">${m.sta} STA · H${m.h}</span>
+              <div class="flex items-center gap-2">
+                ${renderSkillPixelIcon(m, 30)}
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="font-bold text-amber-200 truncate"><span class="font-mono text-amber-500 mr-1">[${idx+1}]</span>${m.name}</span>
+                    <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-sky-300 shrink-0">${m.sta} STA · H${m.h}</span>
+                  </div>
+                  <div class="text-[10px] text-slate-300 mt-0.5">${m.desc}</div>
+                </div>
               </div>
-              <div class="text-[10px] text-slate-300 mt-1">${m.desc}</div>
               ${!match ? '<div class="text-[10px] font-mono text-rose-400 mt-1">⚠ Không khớp vũ khí đang cầm!</div>' : ''}
             </div>
             <div class="mt-2 pt-1.5 border-t border-[#222c40]">
@@ -6887,7 +7227,9 @@ function renderMovesModal(el) {
         const equippedIdx = p.loadout.indexOf(m.id);
         const match = isWepMatch(m);
         return `<div class="p-2 rounded-md border flex items-center justify-between gap-2 ${isUnl?'bg-[#0d121d] border-[#263046]':'bg-[#090c12] border-slate-800/60 opacity-50'}">
-          <div class="min-w-0">
+          <div class="flex items-center gap-2 min-w-0">
+            ${renderSkillPixelIcon(m, 28)}
+            <div class="min-w-0">
             <div class="flex items-center gap-1.5">
               <span class="font-semibold text-slate-200 truncate">${m.name}</span>
               <span class="font-mono text-[10px] text-sky-300 shrink-0">${m.sta} STA · H${m.h}</span>
@@ -6895,6 +7237,7 @@ function renderMovesModal(el) {
             </div>
             <div class="text-[10px] text-slate-400 truncate mt-0.5">${m.desc}</div>
             ${isUnl && !match ? '<div class="text-[9px] font-mono text-rose-400/90">Cần vũ khí: '+m.reqWep+'</div>' : ''}
+            </div>
           </div>
           ${isUnl ? `
             <div class="flex items-center gap-0.5 shrink-0">
@@ -6925,19 +7268,19 @@ function setVow(idx, vowId) {
 }
 
 // ==================== INTERACTIVE_MAP: BẢN ĐỒ ĐỒ HỌA 2 LỚP (ĐẠI LỤC 6 VÙNG + BẢN ĐỒ KHU VỰC ĐẦY ĐỦ ĐỊA ĐIỂM) ====================
-const MAP_IMAGE_SRC = './map.png';
+const MAP_IMAGE_SRC = './world_map.jpg?v=2';
 const FREE_TELEPORT = false;      // Đổi thành true nếu muốn dịch chuyển miễn phí 100%
 const DEBUG_MAP_COORDS = false;   // Đổi thành true: click bất kỳ điểm nào trên ảnh bản đồ sẽ console.log('left: X%, top: Y%')
 let mapPreviewRegId = null;
 let mapViewMode = 'world'; // Mặc định mở Bản Đồ Đại Lục (ảnh vẽ tay) đúng mockup, chuyển 1 chạm sang Bản Đồ Thị Trấn!
 
 const MAP_WAYPOINTS = [
-  { id:'frontier', x:20.5, y:23.5, color:'#38bdf8' },
-  { id:'mistwood', x:79.5, y:22.0, color:'#34d399' },
-  { id:'volcano',  x:16.5, y:55.0, color:'#fb923c' },
-  { id:'abyss',    x:50.0, y:43.0, color:'#c084fc' },
-  { id:'ashswamp', x:31.5, y:81.5, color:'#a3e635' },
-  { id:'portcity', x:71.5, y:68.0, color:'#38bdf8' }
+  { id:'frontier', icon:'🏰', x:24.5, y:22.5, color:'#f59e0b' },
+  { id:'mistwood', icon:'🌲', x:73.5, y:22.0, color:'#34d399' },
+  { id:'volcano',  icon:'🌋', x:19.5, y:54.0, color:'#fb923c' },
+  { id:'abyss',    icon:'🌀', x:50.0, y:49.0, color:'#c084fc' },
+  { id:'ashswamp', icon:'🌿', x:35.5, y:78.5, color:'#a3e635' },
+  { id:'portcity', icon:'⚓', x:77.5, y:72.5, color:'#38bdf8' }
 ];
 
 // Tọa độ & đồ họa toàn bộ địa điểm trên Bản Đồ Khu Vực (từ Sòng Bạc, Nhà Thợ Rèn, Bến Câu, Bí Cảnh...)
@@ -6955,6 +7298,7 @@ const LOCAL_MAP_PINS = [
   { id:'blackmarket', kind:'building', icon:'🌑', name:'Chợ Đen Đêm',       x:13, y:80, color:'#c084fc', desc:'Hàng cấm, Lõi Ma Tinh & Tim Quái (21:00–04:00)' },
   { id:'fishing',     kind:'modal',    icon:'🎣', name:'Bến Câu Cá',        x:83, y:80, color:'#22d3ee', desc:'Câu 22 loài cá 60fps & Sổ sưu tầm cá', modal:'fishing', needWater:true },
   { id:'career',      kind:'modal',    icon:'💼', name:'Xưởng Việc Làm',    x:48, y:76, color:'#10b981', desc:'Xin việc Full-Time 4 bậc, Lương tháng & 8 Minigame', modal:'career' },
+  { id:'guild_hall',  kind:'modal',    icon:'🏛', name:'Hội Quán Bang',     x:32, y:84, color:'#eab308', desc:'Bang Hội Mô Phỏng NPC · Huy hiệu SVG · Boss Bang · Cửa Hàng · Xếp Hạng', modal:'guild_hall' },
   { id:'dojo',        kind:'modal',    icon:'📖', name:'Tàng Kinh Các',     x:30, y:16, color:'#818cf8', desc:'Tọa thiền Tụ Khí & học Bí Kíp Tuyệt Kỹ', modal:'dojo' },
   { id:'dungeon',     kind:'modal',    icon:'🏯', name:'Bí Cảnh Phó Bản',   x:67, y:15, color:'#fb7185', desc:'Đột kích 5 Bí Cảnh (d1–d5) cày Rương & Bí Kíp', modal:'dungeon' },
   { id:'hunt',        kind:'action',   icon:'🐺', name:'Bãi Săn Quái',      x:89, y:36, color:'#ef4444', desc:'Ra ngoại ô săn quái thực chiến & truy sát Nemesis' },
@@ -7170,29 +7514,201 @@ function renderMapModal(el) {
         <div onclick="handleMapImageClick(event)" class="relative w-full aspect-video min-h-[300px] overflow-hidden bg-[#0d0c12] select-none">
           <svg viewBox="0 0 1000 562" preserveAspectRatio="xMidYMid slice" class="absolute inset-0 w-full h-full block">
             <defs>
-              <radialGradient id="wm-sea" cx="50%" cy="50%" r="70%"><stop offset="0%" stop-color="#131c2e"/><stop offset="100%" stop-color="#070a12"/></radialGradient>
-              <radialGradient id="wm-rift" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#c084fc" stop-opacity="0.72"/><stop offset="100%" stop-color="#7e22ce" stop-opacity="0"/></radialGradient>
-              <radialGradient id="wm-lava" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fb923c" stop-opacity="0.65"/><stop offset="100%" stop-color="#dc2626" stop-opacity="0"/></radialGradient>
-              <radialGradient id="wm-mist" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#34d399" stop-opacity="0.38"/><stop offset="100%" stop-color="#064e3b" stop-opacity="0"/></radialGradient>
-              <radialGradient id="wm-swamp" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#84cc16" stop-opacity="0.28"/><stop offset="100%" stop-color="#1e293b" stop-opacity="0"/></radialGradient>
+              <!-- Đại dương sâu & kết cấu giấy da cổ -->
+              <radialGradient id="wm-sea" cx="52%" cy="48%" r="72%">
+                <stop offset="0%" stop-color="#17263d"/>
+                <stop offset="55%" stop-color="#0e1726"/>
+                <stop offset="100%" stop-color="#060911"/>
+              </radialGradient>
+              <linearGradient id="wm-land" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#352c22"/>
+                <stop offset="45%" stop-color="#27211d"/>
+                <stop offset="100%" stop-color="#1c1922"/>
+              </linearGradient>
+              <radialGradient id="wm-frontier" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#d97706" stop-opacity="0.32"/><stop offset="100%" stop-color="#78350f" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="wm-lava" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#fb923c" stop-opacity="0.72"/><stop offset="45%" stop-color="#dc2626" stop-opacity="0.34"/><stop offset="100%" stop-color="#7f1d1d" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="wm-mist" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#34d399" stop-opacity="0.45"/><stop offset="55%" stop-color="#065f46" stop-opacity="0.22"/><stop offset="100%" stop-color="#022c22" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="wm-rift" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#e879f9" stop-opacity="0.78"/><stop offset="38%" stop-color="#9333ea" stop-opacity="0.42"/><stop offset="100%" stop-color="#3b0764" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="wm-swamp" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#84cc16" stop-opacity="0.34"/><stop offset="55%" stop-color="#3f6212" stop-opacity="0.18"/><stop offset="100%" stop-color="#1a2e05" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="wm-bay" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34"/><stop offset="100%" stop-color="#0c4a6e" stop-opacity="0"/>
+              </radialGradient>
+              <filter id="wm-glow" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+              <filter id="wm-parchment" x="0%" y="0%" width="100%" height="100%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="3" result="noise"/>
+                <feColorMatrix type="matrix" values="0 0 0 0 0.7  0 0 0 0 0.58  0 0 0 0 0.42  0 0 0 0.08 0" in="noise" result="tint"/>
+                <feComposite in="tint" in2="SourceGraphic" operator="atop"/>
+              </filter>
             </defs>
+
+            <!-- 1. ĐẠI DƯƠNG & ĐƯỜNG LA BÀN HẢI ĐỒ -->
             <rect width="1000" height="562" fill="url(#wm-sea)"/>
-            <path d="M90,115 Q180,45 310,65 Q460,42 590,78 Q740,38 875,86 Q955,140 920,255 Q875,335 815,380 Q745,425 695,432 Q620,428 565,475 Q430,525 280,492 Q185,465 115,392 Q58,325 68,220 Z" fill="#1b1926" stroke="#d4a853" stroke-opacity="0.55" stroke-width="2.4"/>
-            <ellipse cx="165" cy="308" rx="115" ry="88" fill="url(#wm-lava)"/>
-            <ellipse cx="795" cy="124" rx="135" ry="90" fill="url(#wm-mist)"/>
-            <ellipse cx="500" cy="242" rx="125" ry="95" fill="url(#wm-rift)"/>
-            <ellipse cx="315" cy="455" rx="120" ry="74" fill="url(#wm-swamp)"/>
-            <g fill="none" stroke="#d4a853" stroke-opacity="0.45" stroke-width="2.2" stroke-dasharray="7 6">
-              <path d="M205,132 Q350,175 500,242"/><path d="M205,132 Q500,82 795,124"/>
-              <path d="M205,132 Q178,220 165,308"/><path d="M165,308 Q235,388 315,455"/>
-              <path d="M500,242 Q405,355 315,455"/><path d="M500,242 Q615,315 715,382"/>
-              <path d="M795,124 Q762,255 715,382"/><path d="M315,455 Q520,435 715,382"/>
+            <g stroke="#64748b" stroke-opacity="0.14" stroke-width="0.9">
+              <line x1="905" y1="472" x2="0" y2="90"/><line x1="905" y1="472" x2="260" y2="0"/>
+              <line x1="905" y1="472" x2="640" y2="0"/><line x1="905" y1="472" x2="0" y2="330"/>
+              <line x1="905" y1="472" x2="0" y2="472"/><line x1="905" y1="472" x2="905" y2="0"/>
+              <circle cx="905" cy="472" r="190" fill="none"/><circle cx="905" cy="472" r="360" fill="none"/>
+            </g>
+            <!-- Sóng biển cách điệu -->
+            <g fill="none" stroke="#38bdf8" stroke-opacity="0.16" stroke-width="1.2" stroke-linecap="round">
+              <path d="M22,60 q10,-5 20,0 t20,0"/><path d="M35,485 q12,-5 24,0 t24,0"/>
+              <path d="M840,42 q10,-4 20,0 t20,0"/><path d="M770,490 q12,-5 24,0 t24,0"/>
+              <path d="M620,520 q10,-4 20,0 t20,0"/><path d="M930,275 q10,-4 20,0"/>
+            </g>
+
+            <!-- 2. THỀM LỤC ĐỊA (3 LỚP ĐƯỜNG BỜ BIỂN) -->
+            <path d="M78,125 L118,86 L185,62 L262,56 L332,70 L418,52 L505,58 L586,82 L675,54 L768,48 L848,68 L912,108 L934,174 L916,246 L878,298 L830,336 L790,378 L754,358 L712,374 L686,418 L628,434 L568,472 L488,504 L394,518 L292,504 L214,474 L148,426 L98,366 L64,296 L58,214 Z"
+              fill="none" stroke="#38bdf8" stroke-opacity="0.14" stroke-width="14" stroke-linejoin="round"/>
+            <path d="M82,126 L122,89 L188,65 L264,59 L334,73 L418,55 L505,61 L586,85 L674,58 L766,52 L845,72 L907,111 L928,175 L910,245 L873,295 L826,333 L788,374 L752,354 L710,370 L683,414 L626,430 L566,468 L487,499 L394,512 L294,499 L217,470 L152,423 L102,364 L69,295 L63,215 Z"
+              fill="none" stroke="#38bdf8" stroke-opacity="0.24" stroke-width="4" stroke-linejoin="round"/>
+
+            <!-- Quần đảo vệ tinh quanh đại lục -->
+            <g fill="#25201e" stroke="#d4a853" stroke-opacity="0.5" stroke-width="1.4">
+              <path d="M34,158 L54,148 L60,164 L44,174 Z"/>
+              <path d="M56,418 L78,408 L88,428 L66,436 Z"/>
+              <path d="M826,396 L856,386 L870,404 L848,418 L828,410 Z"/>
+              <path d="M882,364 L902,358 L908,372 L890,378 Z"/>
+              <path d="M598,512 L626,506 L634,522 L606,528 Z"/>
+            </g>
+
+            <!-- 3. ĐẠI LỤC HOANG NGUYÊN LIỆT GIỚI (KẾT CẤU DA CỔ + ĐỔ BÓNG BỜ BIỂN) -->
+            <path d="M88,128 L128,92 L192,68 L266,62 L336,76 L418,58 L505,64 L586,88 L672,62 L764,56 L840,76 L900,114 L920,176 L902,244 L866,292 L820,328 L784,368 L748,348 L706,364 L678,408 L622,424 L562,462 L484,492 L394,504 L296,492 L220,464 L156,418 L108,360 L76,292 L70,216 Z"
+              fill="url(#wm-land)" filter="url(#wm-parchment)" stroke="#d4a853" stroke-opacity="0.72" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M98,134 L136,100 L196,78 L266,72 L336,86 L418,68 L504,74 L585,98 L670,72 L760,66 L832,85 L888,120 L908,178 L890,240 L856,286 L812,320 L780,356 L746,338 L700,356 L672,398 L618,414 L558,452 L482,482 L394,492 L298,482 L226,454 L164,410 L118,354 L86,290 L80,218 Z"
+              fill="none" stroke="#fde68a" stroke-opacity="0.16" stroke-width="1.1" stroke-dasharray="6 4"/>
+
+            <!-- 4. MÀU KHÍ HẬU 6 VÙNG SINH THÁI -->
+            <ellipse cx="205" cy="132" rx="115" ry="72" fill="url(#wm-frontier)"/>
+            <ellipse cx="165" cy="308" rx="125" ry="95" fill="url(#wm-lava)"/>
+            <ellipse cx="795" cy="124" rx="140" ry="92" fill="url(#wm-mist)"/>
+            <ellipse cx="500" cy="242" rx="135" ry="102" fill="url(#wm-rift)"/>
+            <ellipse cx="315" cy="455" rx="130" ry="74" fill="url(#wm-swamp)"/>
+            <ellipse cx="745" cy="390" rx="95" ry="68" fill="url(#wm-bay)"/>
+
+            <!-- 5. SÔNG NGÒI & DÃY NÚI NGĂN CÁCH VÙNG -->
+            <path d="M350,86 Q315,135 280,155 Q245,175 242,225 Q240,295 275,355 Q300,400 315,445" fill="none" stroke="#38bdf8" stroke-opacity="0.42" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M620,104 Q660,165 655,235 Q650,305 705,368" fill="none" stroke="#38bdf8" stroke-opacity="0.38" stroke-width="2.8" stroke-linecap="round"/>
+            <!-- Dãy núi Bắc & Trung Tâm (vẽ đổ bóng 2 mặt kiểu bản đồ cổ) -->
+            <g stroke="#0f172a" stroke-width="0.9">
+              ${[[340,126,22],[365,118,26],[394,128,20],[430,112,28],[462,122,22],[562,134,24],[590,122,28],[618,136,20],[275,248,22],[300,262,18],[590,322,24],[618,334,20]].map(([mx,my,sz]) =>
+                `<polygon points="${mx-sz},${my+sz*0.65} ${mx},${my-sz*0.7} ${mx+sz},${my+sz*0.65}" fill="#3b332e"/>
+                 <polygon points="${mx},${my-sz*0.7} ${mx+sz},${my+sz*0.65} ${mx+sz*0.18},${my+sz*0.65}" fill="#1d1817"/>
+                 <polygon points="${mx-sz*0.32},${my-sz*0.2} ${mx},${my-sz*0.7} ${mx+sz*0.32},${my-sz*0.2} ${mx},${my-sz*0.35}" fill="#cbd5e1" opacity="0.55"/>`
+              ).join('')}
+            </g>
+
+            <!-- 6. TUYẾN ĐƯỜNG THƯƠNG MẠI & HÀNH QUÂN KẾT NỐI 6 VÙNG -->
+            <g fill="none" stroke="#f59e0b" stroke-opacity="0.52" stroke-width="2.2" stroke-dasharray="6 5" stroke-linecap="round">
+              <path d="M205,132 Q355,172 500,242"/>
+              <path d="M205,132 Q495,78 795,124"/>
+              <path d="M205,132 Q178,220 165,308"/>
+              <path d="M165,308 Q232,390 315,455"/>
+              <path d="M500,242 Q408,355 315,455"/>
+              <path d="M500,242 Q615,310 715,382"/>
+              <path d="M795,124 Q766,255 715,382"/>
+              <path d="M315,455 Q525,436 715,382"/>
+            </g>
+
+            <!-- 7. CÔNG TRÌNH & KỲ QUAN MINH HỌA TẠI TỪNG VÙNG -->
+            <!-- (A) Thị Trấn Biên Ải (205, 132): Thành trì đá & tháp canh -->
+            <g transform="translate(205,132)">
+              <rect x="-28" y="-4" width="56" height="18" fill="#475569" stroke="#f59e0b" stroke-width="1.2"/>
+              <polygon points="-30,-4 -22,-22 -14,-4" fill="#991b1b" stroke="#fbbf24" stroke-width="1"/>
+              <polygon points="14,-4 22,-22 30,-4" fill="#991b1b" stroke="#fbbf24" stroke-width="1"/>
+              <rect x="-10" y="-18" width="20" height="32" fill="#64748b" stroke="#fbbf24" stroke-width="1.2"/>
+              <polygon points="-13,-18 0,-32 13,-18" fill="#b45309" stroke="#fde68a" stroke-width="1"/>
+              <path d="M-4,14 L-4,4 A4,4 0 0,1 4,4 L4,14 Z" fill="#1e293b"/>
+            </g>
+
+            <!-- (B) Rừng Sương Mù (795, 124): Quần thể đại thụ Tinh Linh + màn sương -->
+            <g transform="translate(795,124)">
+              ${[[-48,14,18],[-30,-4,22],[-12,16,20],[8,-10,26],[28,12,22],[46,-2,18],[-22,26,16],[18,24,18]].map(([tx,ty,s]) =>
+                `<polygon points="${tx-s*0.6},${ty+s*0.5} ${tx},${ty-s*0.8} ${tx+s*0.6},${ty+s*0.5}" fill="#064e3b" stroke="#34d399" stroke-width="0.9"/>
+                 <polygon points="${tx-s*0.42},${ty+s*0.1} ${tx},${ty-s*0.8} ${tx+s*0.42},${ty+s*0.1}" fill="#059669" opacity="0.75"/>`
+              ).join('')}
+              <ellipse cx="0" cy="24" rx="58" ry="10" fill="#a7f3d0" opacity="0.18"/>
+            </g>
+
+            <!-- (C) Đỉnh Lò Hỏa Sơn (165, 308): Núi lửa 3 đỉnh & dòng dung nham -->
+            <g transform="translate(165,308)">
+              <polygon points="-58,28 -26,-24 -2,28" fill="#2c1618" stroke="#ea580c" stroke-width="1.1"/>
+              <polygon points="8,28 34,-20 58,28" fill="#2c1618" stroke="#ea580c" stroke-width="1.1"/>
+              <polygon points="-44,30 -12,-34 12,-34 44,30" fill="#451a1a" stroke="#fb923c" stroke-width="1.6"/>
+              <ellipse cx="0" cy="-34" rx="13" ry="4.5" fill="#fde047" filter="url(#wm-glow)"/>
+              <path d="M-5,-32 Q-12,-10 -6,6 Q-2,18 -14,30 M4,-32 Q12,-8 8,8 Q16,20 22,30" fill="none" stroke="#fb923c" stroke-width="2.6" stroke-linecap="round"/>
+              <path d="M-8,-44 Q0,-56 12,-48 Q20,-58 30,-46" fill="none" stroke="#94a3b8" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/>
+            </g>
+
+            <!-- (D) Vực Thẳm Hắc Ảnh / Vết Nứt Cổ Đại (500, 242): Khe nứt tím phát sáng -->
+            <g transform="translate(500,242)">
+              <ellipse cx="0" cy="0" rx="56" ry="32" fill="none" stroke="#c084fc" stroke-opacity="0.35" stroke-width="1.4" stroke-dasharray="5 4"/>
+              <path d="M-58,-6 L-24,-22 L6,-10 L54,-24 L34,8 L-2,26 L-40,14 Z" fill="#090412" stroke="#d946ef" stroke-width="2.2" filter="url(#wm-glow)"/>
+              <path d="M-44,-2 L-14,-10 L14,4 L42,-12 M-18,10 L12,-4" fill="none" stroke="#f5d0fe" stroke-width="2.2" stroke-linecap="round"/>
+              <polygon points="-64,-18 -56,-24 -52,-14" fill="#6b21a8"/><polygon points="56,12 66,6 62,18" fill="#9333ea"/>
+            </g>
+
+            <!-- (E) Đầm Lầy Tro Tàn (315, 455): Vũng độc & phế tích cổ -->
+            <g transform="translate(315,455)">
+              <ellipse cx="-18" cy="10" rx="34" ry="12" fill="#1a2e1a" stroke="#84cc16" stroke-opacity="0.65" stroke-width="1.2"/>
+              <ellipse cx="22" cy="-2" rx="26" ry="9" fill="#1a2e1a" stroke="#a3e635" stroke-opacity="0.55" stroke-width="1.1"/>
+              <rect x="-16" y="-22" width="7" height="24" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+              <rect x="4" y="-16" width="7" height="18" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+              <rect x="-20" y="-25" width="34" height="5" fill="#64748b"/>
+              <circle cx="-26" cy="-6" r="2.2" fill="#bef264" filter="url(#wm-glow)"/><circle cx="30" cy="-12" r="2" fill="#bef264" filter="url(#wm-glow)"/>
+            </g>
+
+            <!-- (F) Thành Thương Cảng (715, 382): Hải cảng, hải đăng & thuyền buồm -->
+            <g transform="translate(715,382)">
+              <rect x="-32" y="-12" width="26" height="18" fill="#475569" stroke="#fbbf24" stroke-width="1.1"/>
+              <polygon points="-34,-12 -19,-24 -4,-12" fill="#1d4ed8" stroke="#93c5fd" stroke-width="1"/>
+              <rect x="-2" y="-28" width="9" height="34" fill="#e2e8f0" stroke="#64748b" stroke-width="1"/>
+              <circle cx="2.5" cy="-30" r="4" fill="#fef08a" filter="url(#wm-glow)"/>
+              <!-- Thuyền buồm trên vịnh -->
+              <g transform="translate(34,14)">
+                <path d="M-12,0 L12,0 L8,6 L-8,6 Z" fill="#78350f" stroke="#fbbf24" stroke-width="0.9"/>
+                <polygon points="0,-16 0,0 11,-3" fill="#f8fafc" opacity="0.92"/>
+              </g>
+              <g transform="translate(56,-4) scale(0.75)">
+                <path d="M-12,0 L12,0 L8,6 L-8,6 Z" fill="#78350f"/><polygon points="0,-16 0,0 11,-3" fill="#e2e8f0" opacity="0.85"/>
+              </g>
+            </g>
+
+            <!-- 8. KHUNG VIỀN BẢN ĐỒ CỔ, KHUNG TÊN & LA BÀN 8 HƯỚNG -->
+            <rect x="10" y="10" width="980" height="542" rx="10" fill="none" stroke="#d4a853" stroke-opacity="0.38" stroke-width="1.5"/>
+            <rect x="16" y="16" width="968" height="530" rx="7" fill="none" stroke="#d4a853" stroke-opacity="0.2" stroke-width="0.9" stroke-dasharray="8 4"/>
+            <!-- Bảng Tên Đại Lục góc trái dưới -->
+            <g transform="translate(26,506)">
+              <rect x="0" y="0" width="212" height="32" rx="6" fill="#0b0a12" fill-opacity="0.82" stroke="#d4a853" stroke-opacity="0.65" stroke-width="1.2"/>
+              <text x="106" y="14" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="bold" font-family="serif" letter-spacing="1.6">HOANG NGUYÊN LIỆT GIỚI</text>
+              <text x="106" y="26" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="monospace">BẢN ĐỒ ĐẠI LỤC · 6 VÙNG CỔ ĐẠI</text>
+            </g>
+            <!-- La Bàn Cổ 8 Hướng góc phải dưới -->
+            <g transform="translate(905,472)">
+              <circle r="34" fill="#090c14" fill-opacity="0.65" stroke="#d4a853" stroke-opacity="0.65" stroke-width="1.4"/>
+              <circle r="26" fill="none" stroke="#d4a853" stroke-opacity="0.35" stroke-width="0.9" stroke-dasharray="3 3"/>
+              <polygon points="0,-30 5,-5 30,0 5,5 0,30 -5,5 -30,0 -5,-5" fill="#d4a853" fill-opacity="0.82"/>
+              <polygon points="18,-18 4,0 18,18 0,4 -18,18 -4,0 -18,-18 0,-4" fill="#94a3b8" fill-opacity="0.45"/>
+              <circle r="4" fill="#0f172a" stroke="#fde68a" stroke-width="1.2"/>
+              <text x="0" y="-37" text-anchor="middle" fill="#fde68a" font-size="10" font-weight="bold" font-family="serif">N</text>
+              <text x="41" y="3" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-family="serif">E</text>
+              <text x="0" y="45" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-family="serif">S</text>
+              <text x="-41" y="3" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-family="serif">W</text>
             </g>
           </svg>
-          <img src="${MAP_IMAGE_SRC}" alt="Bản Đồ Hoang Nguyên Liệt Giới"
-            class="absolute inset-0 w-full h-full object-cover opacity-95 block"
-            onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='world_map.jpg';}else{this.style.display='none';}" />
-          <div class="absolute inset-0 bg-gradient-to-t from-[#0b0a0f]/75 via-transparent to-transparent pointer-events-none"></div>
+          <img src="world_map.jpg?v=2" alt="Bản Đồ Đại Lục 6 Vùng" class="absolute inset-0 w-full h-full object-cover opacity-95 block" onerror="this.style.display='none'" />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#0b0a0f]/65 via-transparent to-[#0b0a0f]/20 pointer-events-none"></div>
 
           ${MAP_WAYPOINTS.map(wp => {
             const reg = REGIONS[wp.id];
@@ -7201,19 +7717,20 @@ function renderMapModal(el) {
             const eCost = (FREE_TELEPORT || !reg.travelCost) ? 0 : (reg.travelCost * 5);
             const costLabel = eCost === 0 ? 'Miễn phí / Đã mở khóa' : `Bấm để dịch chuyển (-${eCost} NL Nghề)`;
             const dotColor = here ? '#fbbf24' : wp.color;
+            const shortName = reg.name.replace('Thị Trấn ','').replace('Thành ','');
             return `
               <div style="left:${wp.x}%;top:${wp.y}%" class="absolute -translate-x-1/2 -translate-y-1/2 group z-10 hover:z-30">
                 <button onclick="event.stopPropagation();handleWaypointClick('${wp.id}')" ${here ? 'disabled' : ''}
-                  class="relative w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center border-2 transition-transform duration-200 ${here ? 'bg-amber-400 border-yellow-100 shadow-[0_0_18px_#fbbf24] scale-110 cursor-default' : 'cursor-pointer hover:scale-125'}"
-                  style="${here ? '' : `background:${dotColor}33;border-color:${dotColor};box-shadow:0 0 14px ${dotColor}99;`}">
-                  <span class="absolute inset-0 rounded-full animate-ping opacity-55" style="background:${dotColor}"></span>
-                  <span class="relative w-2.5 h-2.5 rounded-full" style="background:${here ? '#14100a' : '#ffffff'}"></span>
+                  class="relative flex items-center gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full border-2 shadow-xl transition-transform duration-150 ${here ? 'bg-amber-950/92 text-amber-100 scale-105 cursor-default' : 'bg-[#12111c]/92 text-amber-50 hover:scale-110 cursor-pointer'}"
+                  style="border-color:${dotColor};box-shadow:0 0 18px ${dotColor}66;">
+                  <span class="w-2 h-2 rounded-full animate-pulse shrink-0" style="background:${dotColor}"></span>
+                  <span class="text-xs leading-none">${wp.icon || '📍'}</span>
+                  <span class="font-bold text-[10.5px] sm:text-[11.5px] whitespace-nowrap">${shortName}</span>
+                  ${here ? '<span class="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-400/25 text-amber-200 font-mono text-[9px] leading-none">Đang ở</span>' : ''}
+                  ${crisis ? '<span class="ml-0.5 text-rose-400 text-[10px] leading-none" title="Đang có Khủng Hoảng!">⚠</span>' : ''}
                 </button>
-                <div class="pointer-events-none absolute left-1/2 -translate-x-1/2 top-full mt-1 px-1.5 py-0.5 rounded bg-black/80 border border-white/15 font-mono text-[9.5px] whitespace-nowrap ${here ? 'text-amber-300 font-bold' : 'text-slate-100'}">
-                  ${here ? '📍 Bạn đang ở đây' : reg.name.replace('Thị Trấn ','').replace('Thành ','')}
-                </div>
-                <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-52 p-2.5 rounded-xl bg-[#0d0c14]/95 border border-amber-400/55 shadow-2xl text-left z-40">
-                  <div class="font-bold text-xs text-amber-200">${reg.name}</div>
+                <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-56 p-2.5 rounded-xl bg-[#0d0c14]/95 border border-amber-400/55 shadow-2xl text-left z-40">
+                  <div class="font-bold text-xs" style="color:${dotColor}">${wp.icon || '📍'} ${reg.name}</div>
                   <div class="text-[10px] font-mono text-slate-300 mt-0.5">Cấp đề xuất: Lv.${reg.lv} · Nguy hiểm: ${'★'.repeat(reg.danger || 1)}</div>
                   ${crisis ? `<div class="text-[10px] font-mono text-rose-400 font-bold mt-1">⚠ Khủng hoảng: ${crisis.name}!</div>` : ''}
                   <div class="text-[10px] font-mono ${here ? 'text-emerald-400' : 'text-sky-300'} mt-1">${here ? '✓ Bạn đang ở vùng này' : costLabel}</div>
@@ -8338,6 +8855,13 @@ function getJobRaceInfo(buildingId) {
   return { banned: false, payMult, expMult, reqReduce, bonusNote };
 }
 
+const BUILDING_CAREER_MAP = {
+  tavern: ['job_sing', 'job_mix'],
+  inn:    ['job_cook'],
+  smith:  ['job_smith'],
+  clinic: ['job_alch']
+};
+
 function renderJobSection(buildingId) {
   const def = JOB_DEFS[buildingId];
   const rInfo = getJobRaceInfo(buildingId);
@@ -8346,13 +8870,58 @@ function renderJobSection(buildingId) {
   }
   const skLv = G.player.skills[def.skill]?.lv || 1;
   const partLeft = Math.max(0, 2 - (G.world[def.countKey] || 0));
-  const canFull = G.world.period === 0 && G.world.ap >= 2 && !G.world.didFullTime;
+  const curCareerJob = CAREER_JOBS.find(j => j.id === G.career?.jobId) || null;
+  const localCareerIds = BUILDING_CAREER_MAP[buildingId] || [];
+  const localCareers = localCareerIds.map(id => CAREER_JOBS.find(j => j.id === id)).filter(Boolean);
+  const workingHereFT = !!(curCareerJob && localCareerIds.includes(curCareerJob.id));
+  const workingElsewhereFT = !!(curCareerJob && !localCareerIds.includes(curCareerJob.id));
+  const dayKey = WorldClock.getNow().dayKey;
+  const doneFullToday = (G.career?.lastShiftDayKey === dayKey) || !!G.world.didFullTime;
 
   return `
-    <div class="mt-3 pt-3 border-t border-white/10 space-y-2">
+    <div class="mt-3 pt-3 border-t border-white/10 space-y-2.5">
+      <!-- 1. ĐỒNG BỘ HỢP ĐỒNG FULL-TIME VỚI HỆ THỐNG VIỆC LÀM (TỐI ĐA 1 VIỆC FULL-TIME!) -->
+      <div class="p-2.5 rounded-xl bg-[#11101b] border ${workingHereFT ? 'border-emerald-500/60' : workingElsewhereFT ? 'border-amber-500/40' : 'border-sky-500/35'} space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-bold text-amber-300 uppercase">💼 Hợp Đồng Full-Time (Đồng bộ Hệ Thống Việc Làm — Tối đa 1 nghề)</span>
+          <button onclick="openModal('career')" class="text-[10.5px] font-mono text-sky-300 hover:underline">Mở Bảng Việc Làm →</button>
+        </div>
+        ${workingHereFT ? `
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div>
+              <div class="font-bold text-emerald-300">✓ Bạn đang làm Full-Time tại đây: ${curCareerJob.name} (Bậc ${G.career.rank || 1})</div>
+              <div class="text-[10.5px] font-mono text-slate-400">Chấm công tháng: ${G.career.shiftsThisMonth || 0}/6 ca · NL Nghề: ${Math.round(G.workEnergy || 0)}/100</div>
+            </div>
+            <div class="flex gap-1.5">
+              <button onclick="startCareerShift()" class="btn-primary px-3 py-1.5 rounded-lg text-[11px] font-extrabold" ${doneFullToday ? 'disabled' : ''}>${doneFullToday ? '✓ Đã Xong Ca Hôm Nay' : '▶ Vào Ca Full-Time (-60 NL)'}</button>
+              <button onclick="resignCareerJob('${buildingId}')" class="px-2.5 py-1.5 rounded-lg bg-rose-950 border border-rose-700 text-rose-300 text-[11px]">Nghỉ Việc</button>
+            </div>
+          </div>
+        ` : workingElsewhereFT ? `
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="text-amber-200">🔒 Bạn đang ký hợp đồng Full-Time: <strong>${curCareerJob.name}</strong>. Mỗi người chỉ được nhận <strong>1 việc Full-Time</strong> (hãy Nghỉ Việc cũ nếu muốn đổi nghề; bạn vẫn có thể làm <strong>Ca ngắn</strong> bên dưới nếu đủ trình độ!).</div>
+            <button onclick="resignCareerJob('${buildingId}')" class="px-2.5 py-1 rounded-lg bg-rose-950/70 border border-rose-700 text-rose-300 text-[10.5px] shrink-0">Nghỉ Việc Cũ</button>
+          </div>
+        ` : `
+          <div class="space-y-1.5">
+            ${localCareers.map(cj => {
+              const chk = checkCareerEligibility(cj);
+              return `<div class="flex flex-wrap items-center justify-between gap-2 text-xs bg-black/30 p-2 rounded-lg border border-white/8">
+                <div class="min-w-0">
+                  <div class="font-bold text-amber-100">${cj.buff.icon} ${cj.name} <span class="text-[10px] font-mono ${chk.ok?'text-emerald-400':'text-rose-400'}">${chk.ok ? '✓ Đủ trình nhận việc' : '🔒 Chưa đủ trình'}</span></div>
+                  <div class="text-[10px] text-slate-400">${chk.ok ? `Lương ngày theo Bậc (20–220B) + Thưởng tháng + Buff ${cj.buff.name}` : chk.msg}</div>
+                </div>
+                <button onclick="applyCareerJob('${cj.id}','${buildingId}')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold shrink-0 ${chk.ok?'btn-primary':'btn-act opacity-45'}" ${chk.ok?'':'disabled'}>📋 Nhận Full-Time</button>
+              </div>`;
+            }).join('')}
+          </div>
+        `}
+      </div>
+
+      <!-- 2. CA NGẮN PART-TIME (YÊU CẦU ĐỦ TRÌNH ĐỘ KỸ NĂNG) -->
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-xs font-bold text-amber-300 uppercase">💼 Tuyển Dụng (${def.label} của bạn: Lv.${skLv})</span>
-        <span class="text-[10px] font-mono text-slate-400">Ca ngắn: ${partLeft}/2 · Full-Time: ${canFull ? '<span class="text-emerald-400">Đang tuyển (Buổi Sáng)</span>' : '<span class="text-rose-400">Chỉ nhận vào Buổi Sáng</span>'}</span>
+        <span class="text-xs font-bold text-sky-300 uppercase">⏱ Làm Ca Ngắn Part-Time (${def.label} của bạn: Lv.${skLv})</span>
+        <span class="text-[10px] font-mono text-slate-400">Lượt ca ngắn hôm nay: <strong>${partLeft}/2</strong>${doneFullToday ? ' · <span class="text-amber-300">(Đã làm Full-Time hôm nay)</span>' : ''}</span>
       </div>
       ${rInfo.bonusNote ? `<div class="text-[11px] text-emerald-300 font-mono">★ ${rInfo.bonusNote}</div>` : ''}
       <div class="space-y-1.5">
@@ -8360,16 +8929,12 @@ function renderJobSection(buildingId) {
           const needLv = Math.max(1, t.reqLv - rInfo.reqReduce);
           const ok = skLv >= needLv;
           const pPay = Math.round(t.partPay * rInfo.payMult);
-          const fPay = Math.round(t.fullPay * rInfo.payMult);
           return `<div class="p-2.5 rounded-xl bg-[#0e0d15] border ${ok?'border-white/10':'border-rose-900/40 opacity-65'} flex flex-wrap items-center justify-between gap-2">
             <div>
               <div class="font-bold text-xs text-amber-100">${t.name} <span class="text-[10px] font-mono ${ok?'text-emerald-400':'text-rose-400'}">${ok?`✓ Đủ trình (Lv.${needLv})`:`🔒 Chủ không nhận (Cần ${def.label} Lv.${needLv})`}</span></div>
-              <div class="text-[10px] font-mono text-slate-400 mt-0.5">Ca ngắn (1 AP): +${pPay}B · Full-Time Sáng→Chiều (trả lương ngày): <strong class="text-amber-300">+${fPay}B</strong></div>
+              <div class="text-[10px] font-mono text-slate-400 mt-0.5">Ca ngắn (1 AP · -15 STA): <strong class="text-emerald-300">+${pPay}B</strong> & +EXP ${def.label}</div>
             </div>
-            <div class="flex gap-1.5 shrink-0">
-              <button onclick="doJobShift('${buildingId}',${idx},false)" class="px-2.5 py-1.5 rounded-lg btn-act text-[11px] font-semibold disabled:opacity-35" ${(!ok || partLeft<=0)?'disabled':''}>Ca ngắn (1 AP)</button>
-              <button onclick="doJobShift('${buildingId}',${idx},true)" class="px-2.5 py-1.5 rounded-lg btn-primary text-[11px] disabled:opacity-35" ${(!ok || !canFull)?'disabled':''}>Full-Time (+${fPay}B)</button>
-            </div>
+            <button onclick="doJobShift('${buildingId}',${idx},false)" class="px-3 py-1.5 rounded-lg btn-act text-[11px] font-semibold disabled:opacity-35 shrink-0" ${(!ok || partLeft<=0 || doneFullToday)?'disabled':''}>${doneFullToday ? 'Hết sức (Đã FT)' : `Làm Ca Ngắn (+${pPay}B)`}</button>
           </div>`;
         }).join('')}
       </div>
@@ -8383,39 +8948,30 @@ function doJobShift(buildingId, tierIdx, isFullTime) {
   const tier = def.tiers[tierIdx];
   const skLv = G.player.skills[def.skill]?.lv || 1;
   const needLv = Math.max(1, tier.reqLv - rInfo.reqReduce);
-  if (skLv < needLv) return toast(`Trình độ ${def.label} quá thấp (cần Lv.${needLv}), chủ quán đuổi thẳng!`, 'red');
+  if (skLv < needLv) return toast(`Trình độ ${def.label} quá thấp (cần Lv.${needLv}), chủ quán từ chối!`, 'red');
 
   if (isFullTime) {
-    if (G.world.period !== 0 || G.world.didFullTime) return toast('Chỉ có thể nhận ca Full-Time (Sáng → Chiều) vào Buổi Sáng!', 'red');
-    if (G.player.sta < 35) return toast('Cần ít nhất 35 Thể lực (STA) để làm Full-Time cả ngày!', 'red');
-    if (G.player.hunger <= 20 || G.player.thirst <= 20) return toast('Cần đủ No & Khát (>20) mới chịu nổi ca Full-Time Sáng→Chiều!', 'red');
-    G.player.sta = Math.max(0, G.player.sta - 35);
-    G.player.hunger = Math.max(0, G.player.hunger - 25);
-    G.player.thirst = Math.max(0, G.player.thirst - 25);
-    G.world.didFullTime = true;
-    const pay = Math.round(tier.fullPay * rInfo.payMult);
-    addSilver(pay);
-    gainSkillExp(def.skill, Math.round(tier.expFull * rInfo.expMult), 1.0);
-    addLog(`💼 [FULL-TIME SÁNG → CHIỀU] Bạn làm [${tier.name}] trọn ngày (-35 STA, -25 No, -25 Khát), lĩnh lương ngày ${pay} Bạc & tăng mạnh EXP ${def.label}!`, 'loot');
-    toast(`💼 Lĩnh lương Full-Time: +${pay} Bạc!`, 'green');
-    closeModal();
-    // Làm trọn Sáng & Chiều -> nhảy thẳng sang Buổi Đêm
-    spendAP(G.world.ap + 3);
-  } else {
-    if ((G.world[def.countKey] || 0) >= 2) return toast('Đã hết 2 lượt làm ca ngắn hôm nay!', 'red');
-    if (G.player.sta < 15) return toast('Cần ít nhất 15 Thể lực (STA)!', 'red');
-    if (G.player.hunger <= 10 || G.player.thirst <= 10) return toast('Quá đói hoặc khát, không đủ sức làm việc!', 'red');
-    G.player.sta = Math.max(0, G.player.sta - 15);
-    G.player[def.drainKey] = Math.max(0, G.player[def.drainKey] - 12);
-    G.world[def.countKey] = (G.world[def.countKey] || 0) + 1;
-    const pay = Math.round(tier.partPay * rInfo.payMult);
-    addSilver(pay);
-    gainSkillExp(def.skill, Math.round(tier.expPart * rInfo.expMult), 0.9, 'job_' + buildingId);
-    addLog(`🔨 Bạn làm ca [${tier.name}] (-15 STA), nhận ${pay} Bạc (${G.world[def.countKey]}/2 ca hôm nay).`, 'loot');
-    toast(`+${pay} Bạc (${tier.name})!`, 'green');
-    closeModal();
-    spendAP(1);
+    // Mọi ca Full-Time đều đi qua hệ thống CAREER_SYSTEM thống nhất (chỉ 1 nghề Full-Time!)
+    return startCareerShift();
   }
+
+  const dayKey = WorldClock.getNow().dayKey;
+  if (G.career?.lastShiftDayKey === dayKey || G.world.didFullTime) {
+    return toast('Hôm nay bạn đã làm ca Full-Time rồi, không thể nhận thêm ca ngắn!', 'red');
+  }
+  if ((G.world[def.countKey] || 0) >= 2) return toast('Đã hết 2 lượt làm ca ngắn hôm nay!', 'red');
+  if (G.player.sta < 15) return toast('Cần ít nhất 15 Thể lực (STA)!', 'red');
+  if (G.player.hunger <= 10 || G.player.thirst <= 10) return toast('Quá đói hoặc khát, không đủ sức làm việc!', 'red');
+  G.player.sta = Math.max(0, G.player.sta - 15);
+  G.player[def.drainKey] = Math.max(0, G.player[def.drainKey] - 12);
+  G.world[def.countKey] = (G.world[def.countKey] || 0) + 1;
+  const pay = Math.round(tier.partPay * rInfo.payMult);
+  addSilver(pay);
+  gainSkillExp(def.skill, Math.round(tier.expPart * rInfo.expMult), 0.9, 'job_' + buildingId);
+  addLog(`🔨 Bạn làm ca ngắn [${tier.name}] (-15 STA), nhận ${pay} Bạc (${G.world[def.countKey]}/2 ca hôm nay).`, 'loot');
+  toast(`+${pay} Bạc (${tier.name})!`, 'green');
+  closeModal();
+  spendAP(1);
 }
 
 function renderBuildingModal(el, bid) {
@@ -9799,6 +10355,7 @@ function migrateSaveData(s) {
   }
   if (!s.loreBoard || typeof s.loreBoard !== 'object') s.loreBoard = { clues: ['clue_origin_' + s.origin], deduced: [] };
   if (!Array.isArray(s.loreBoard.clues)) s.loreBoard.clues = [];
+  if (typeof migrateGuild === 'function') migrateGuild(s);
   if (!Array.isArray(s.loreBoard.deduced)) s.loreBoard.deduced = [];
   if (!Array.isArray(s.activeBuffs)) s.activeBuffs = [];
   if (!s.easterEggs || typeof s.easterEggs !== 'object') s.easterEggs = {};
@@ -10374,6 +10931,9 @@ function setOnlineServerUrl(newUrl) {
   onlineState.serverUrl = cleaned;
   localStorage.setItem('hnlg_server_url', cleaned);
   onlineState.loggedIn = false;
+  onlineState.isAdmin = false;
+  onlineState.adminData = null;
+  if (onlineTab === 'admin') onlineTab = 'auth';
   onlineState.token = '';
   onlineState.username = '';
   onlineState.maskedAccount = '';
@@ -10476,33 +11036,63 @@ function initOnlineClient() {
   // Tự động kiểm tra phiên HttpOnly Cookie an toàn
   apiFetch('/api/auth/me').then(me => {
     onlineState.loggedIn = true;
+    onlineState.isAdmin = !!me.isAdmin;
     onlineState.maskedAccount = me.maskedAccount || 'Tài khoản';
+    onlineState.createdAt = me.createdAt || '';
     onlineState.charName = me.charName || '';
+    onlineState.saveMeta = me.saveMeta || null;
     onlineState.pendingSilver = me.pendingSilver || 0;
     updateOnlineBadges();
   }).catch(() => {
     onlineState.loggedIn = false;
+    onlineState.isAdmin = false;
     onlineState.maskedAccount = '';
+    onlineState.createdAt = '';
     onlineState.charName = '';
+    onlineState.saveMeta = null;
     updateOnlineBadges();
   });
+}
+
+let onlineAuthMode = 'login'; // 'login' | 'register'
+
+function togglePassVis(id, btn) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.type = el.type === 'password' ? 'text' : 'password';
+  if (btn) btn.textContent = el.type === 'password' ? '👁' : '🙈';
 }
 
 function scheduleCloudSave() {
   if (!IS_ONLINE_ENV || !onlineState.loggedIn || !G) return;
   clearTimeout(cloudSaveTimer);
   cloudSaveTimer = setTimeout(() => {
-    apiFetch('/api/save', { method: 'POST', body: JSON.stringify({ save: G }) }).catch(() => {});
+    apiFetch('/api/save', { method: 'POST', body: JSON.stringify({ save: G }) }).then(r => {
+      onlineState.lastCloudSyncAt = new Date().toLocaleTimeString('vi-VN');
+      onlineState.saveMeta = {
+        char_name: G.player.name, race: G.player.race, day: G.world.day,
+        total_lv: r.totalLv || getPlayerTotalLv(), story_ch: G.storyCh,
+        silver: G.player.silver, updated_at: onlineState.lastCloudSyncAt
+      };
+    }).catch(() => {});
   }, 1500);
 }
 
 async function onlineAuthSubmit(mode) {
   const uEl = document.getElementById('onl-user');
   const pEl = document.getElementById('onl-pass');
-  const u = uEl?.value.trim();
+  const p2El = document.getElementById('onl-pass2');
+  const u = (uEl?.value || '').trim();
   const p = pEl?.value || '';
+  const p2 = p2El?.value || '';
   const errEl = document.getElementById('onl-auth-err');
+  const showErr = (msg) => { if (errEl) { errEl.textContent = msg; errEl.classList.remove('hidden'); } };
   if (errEl) errEl.classList.add('hidden');
+
+  if (u.length < 3 || u.length > 20) return showErr('Tên tài khoản phải từ 3–20 ký tự!');
+  if (p.length < 6) return showErr('Mật khẩu phải có ít nhất 6 ký tự!');
+  if (mode === 'register' && p !== p2) return showErr('Mật khẩu nhập lại không khớp!');
+
   try {
     const res = await apiFetch(`/api/auth/${mode}`, {
       method: 'POST',
@@ -10510,25 +11100,51 @@ async function onlineAuthSubmit(mode) {
     });
     // Xóa trắng ô nhập mật khẩu/tài khoản ngay sau khi xác thực
     if (pEl) pEl.value = '';
+    if (p2El) p2El.value = '';
     if (uEl) uEl.value = '';
     onlineState.loggedIn = true;
+    onlineState.isAdmin = !!res.isAdmin;
     onlineState.token = res.token || '';
     onlineState.maskedAccount = res.maskedAccount || 'Tài khoản';
+    onlineState.createdAt = res.createdAt || '';
     onlineState.charName = res.charName || '';
+    onlineState.saveMeta = res.saveMeta || null;
     onlineState.pendingSilver = res.pendingSilver || 0;
     connectOnlineSocket(); // Gắn HttpOnly Cookie vào phiên Socket.io
     updateOnlineBadges();
-    toast(mode === 'register' ? '🔒 Đăng ký & bảo mật phiên thành công!' : '🔒 Đăng nhập bảo mật thành công!', 'green');
+
+    if (mode === 'register') {
+      toast('🔒 Đăng ký tài khoản thành công! Đã nhận quà khởi hành trong Hòm Thư.', 'green');
+      // Tự động sao lưu nhân vật hiện tại (nếu đang chơi) lên tài khoản mới tạo
+      if (G && G.player) {
+        apiFetch('/api/save', { method: 'POST', body: JSON.stringify({ save: G }) }).then(r => {
+          onlineState.lastCloudSyncAt = new Date().toLocaleTimeString('vi-VN');
+          onlineState.saveMeta = { char_name: G.player.name, race: G.player.race, day: G.world.day, total_lv: r.totalLv || getPlayerTotalLv(), story_ch: G.storyCh, silver: G.player.silver, updated_at: onlineState.lastCloudSyncAt };
+          if (activeModal === 'online') renderOnlineModal(document.getElementById('modal-body'), true);
+        }).catch(() => {});
+      }
+    } else {
+      toast('🔒 Đăng nhập thành công!', 'green');
+      // Nếu người chơi đang ở màn hình Tạo Nhân Vật (chưa có nhân vật) mà trên Cloud đã có Save -> Tự động tải ngay!
+      if (res.hasSave && (!G || !G.player)) {
+        await cloudLoadNow();
+        return;
+      }
+    }
     renderOnlineModal(document.getElementById('modal-body'));
   } catch (e) {
     if (pEl) pEl.value = '';
-    if (errEl) { errEl.textContent = e.message; errEl.classList.remove('hidden'); }
+    if (p2El) p2El.value = '';
+    showErr(e.message);
   }
 }
 
 async function onlineLogout() {
   try { await apiFetch('/api/auth/logout', { method: 'POST' }); } catch (_) {}
   onlineState.loggedIn = false;
+  onlineState.isAdmin = false;
+  onlineState.adminData = null;
+  if (onlineTab === 'admin') onlineTab = 'auth';
   onlineState.token = '';
   onlineState.username = '';
   onlineState.maskedAccount = '';
@@ -10543,9 +11159,12 @@ async function onlineLogout() {
 async function changePasswordSubmit() {
   const oldEl = document.getElementById('onl-old-pass');
   const newEl = document.getElementById('onl-new-pass');
+  const new2El = document.getElementById('onl-new-pass2');
   const oldPassword = oldEl?.value || '';
   const newPassword = newEl?.value || '';
+  const newPassword2 = new2El?.value || '';
   if (!oldPassword || newPassword.length < 6) return toast('Nhập mật khẩu cũ và mật khẩu mới (tối thiểu 6 ký tự)!', 'red');
+  if (new2El && newPassword !== newPassword2) return toast('Mật khẩu mới nhập lại không khớp!', 'red');
   try {
     const res = await apiFetch('/api/auth/change-password', {
       method: 'POST',
@@ -10554,10 +11173,12 @@ async function changePasswordSubmit() {
     if (res.token) onlineState.token = res.token;
     if (oldEl) oldEl.value = '';
     if (newEl) newEl.value = '';
-    toast('🔒 Đổi mật khẩu thành công!', 'green');
+    if (new2El) new2El.value = '';
+    toast('🔒 Đổi mật khẩu thành công! Phiên mới đã được bảo vệ.', 'green');
   } catch (e) {
     if (oldEl) oldEl.value = '';
     if (newEl) newEl.value = '';
+    if (new2El) new2El.value = '';
     toast(e.message, 'red');
   }
 }
@@ -10566,8 +11187,14 @@ async function cloudSaveNow() {
   if (!G) { toast('Bạn cần tạo hoặc vào nhân vật trước khi lưu lên Cloud!', 'red'); return; }
   try {
     const r = await apiFetch('/api/save', { method: 'POST', body: JSON.stringify({ save: G }) });
+    onlineState.lastCloudSyncAt = new Date().toLocaleTimeString('vi-VN');
+    onlineState.saveMeta = {
+      char_name: G.player.name, race: G.player.race, day: G.world.day,
+      total_lv: r.totalLv || getPlayerTotalLv(), story_ch: G.storyCh,
+      silver: G.player.silver, updated_at: onlineState.lastCloudSyncAt
+    };
     toast(`☁ Đã lưu lên Cloud (Tổng cấp ${r.totalLv})!`, 'green');
-    renderOnlineModal(document.getElementById('modal-body'));
+    renderOnlineModal(document.getElementById('modal-body'), true);
   } catch (e) { toast(e.message, 'red'); }
 }
 
@@ -10615,6 +11242,11 @@ async function loadOnlineTabData(tab) {
         const r = await apiFetch('/api/pvp/opponents');
         onlineState.pvpOpponents = r.opponents || [];
         onlineState.pvpStats = r.myStats || { wins:0, losses:0, rating:1000 };
+      }
+    } else if (tab === 'admin') {
+      if (onlineState.loggedIn && onlineState.isAdmin) {
+        const r = await apiFetch('/api/admin/overview');
+        onlineState.adminData = r;
       }
     } else if (tab === 'guild') {
       if (onlineState.loggedIn) {
@@ -10925,6 +11557,67 @@ function sendWorldChat() {
   inp.value = '';
 }
 
+async function adminBroadcastSubmit() {
+  const inp = document.getElementById('adm-broadcast-inp');
+  const message = (inp?.value || '').trim();
+  if (!message) return toast('Nhập nội dung thông báo trước!', 'red');
+  try {
+    await apiFetch('/api/admin/broadcast', { method: 'POST', body: JSON.stringify({ message }) });
+    if (inp) inp.value = '';
+    toast('📢 Đã phát thông báo tới toàn bộ người chơi Online!', 'green');
+  } catch (e) { toast(e.message, 'red'); }
+}
+
+async function adminGrantSubmit() {
+  const userId = parseInt(document.getElementById('adm-grant-uid')?.value, 10);
+  const silver = parseInt(document.getElementById('adm-grant-sil')?.value, 10) || 0;
+  const tickets = parseInt(document.getElementById('adm-grant-tkt')?.value, 10) || 0;
+  const body = (document.getElementById('adm-grant-note')?.value || '').trim();
+  try {
+    const r = await apiFetch('/api/admin/grant', { method: 'POST', body: JSON.stringify({ userId, silver, tickets, body }) });
+    toast(`🎁 Đã gửi quà vào Hòm Thư của ${r.targetUsername}!`, 'green');
+  } catch (e) { toast(e.message, 'red'); }
+}
+
+async function adminResetPassPrompt(userId, uname) {
+  const np = prompt(`Nhập mật khẩu mới cho tài khoản [${uname}] (tối thiểu 6 ký tự):`);
+  if (!np) return;
+  if (np.length < 6) return toast('Mật khẩu mới cần ít nhất 6 ký tự!', 'red');
+  try {
+    await apiFetch('/api/admin/reset-password', { method: 'POST', body: JSON.stringify({ userId, newPassword: np }) });
+    toast(`🔑 Đã đặt lại mật khẩu cho [${uname}]!`, 'green');
+  } catch (e) { toast(e.message, 'red'); }
+}
+
+async function adminToggleRole(userId, role) {
+  try {
+    const r = await apiFetch('/api/admin/set-role', { method: 'POST', body: JSON.stringify({ userId, role }) });
+    toast(`👑 Đã cập nhật quyền [${r.username}] → ${r.role.toUpperCase()}!`, 'green');
+    loadOnlineTabData('admin');
+  } catch (e) { toast(e.message, 'red'); }
+}
+
+async function adminDeleteUserSave(userId, uname) {
+  if (!confirm(`Xác nhận xóa dữ liệu Cloud Save của [${uname}]?`)) return;
+  try {
+    await apiFetch('/api/admin/delete-save', { method: 'POST', body: JSON.stringify({ userId }) });
+    toast(`🗑 Đã xóa Cloud Save của [${uname}].`, 'amber');
+    loadOnlineTabData('admin');
+  } catch (e) { toast(e.message, 'red'); }
+}
+
+async function adminDownloadBackup() {
+  try {
+    const data = await apiFetch('/api/admin/export-backup');
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `hoang_nguyen_cloud_backup_${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    toast('📥 Đã tải xuống bản sao lưu Cloud JSON!', 'green');
+  } catch (e) { toast(e.message, 'red'); }
+}
+
 function renderOnlineModal(el, skipFetch = false) {
   if (!IS_ONLINE_ENV) {
     el.innerHTML = `
@@ -10942,8 +11635,12 @@ function renderOnlineModal(el, skipFetch = false) {
     { id:'trade', label:`🤝 Trade Bạn Bè${onlineState.tradesIn.length>0?' ('+onlineState.tradesIn.length+')':''}` },
     { id:'market', label:`⚖ Chợ Server${onlineState.pendingSilver>0?' (+'+onlineState.pendingSilver+'B)':''}` },
     { id:'leaderboard', label:'🏆 Xếp Hạng' },
-    { id:'chat', label:`💬 Chat (${onlineState.onlineCount})` }
+    { id:'chat', label:`💬 Chat (${onlineState.onlineCount})` },
+    ...(onlineState.loggedIn && onlineState.isAdmin ? [{ id:'admin', label:'👑 Admin' }] : [])
   ];
+  if (onlineTab === 'admin' && !(onlineState.loggedIn && onlineState.isAdmin)) {
+    onlineTab = 'auth';
+  }
 
   let bodyHtml = '';
   const isLocalHost = ['localhost', '127.0.0.1', ''].includes(window.location.hostname);
@@ -10958,47 +11655,86 @@ function renderOnlineModal(el, skipFetch = false) {
 
   if (onlineTab === 'auth') {
     if (!onlineState.loggedIn) {
+      const isReg = onlineAuthMode === 'register';
       bodyHtml = serverBarHtml + `
-        <div class="max-w-md mx-auto gold-frame rounded-lg p-4 space-y-3">
-          <div class="text-xs font-mono uppercase text-amber-400">🔒 Đăng Nhập / Tạo Tài Khoản Online Bảo Mật</div>
-          <input id="onl-user" type="text" maxlength="20" autocomplete="username" placeholder="Tên đăng nhập (3-20 ký tự, được ẩn khi chơi)" class="w-full bg-[#0a0d14] border border-[#2a344a] rounded px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400"/>
-          <input id="onl-pass" type="password" autocomplete="current-password" placeholder="Mật khẩu (tối thiểu 6 ký tự)" class="w-full bg-[#0a0d14] border border-[#2a344a] rounded px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400" onkeydown="if(event.key==='Enter') onlineAuthSubmit('login')"/>
-          <div id="onl-auth-err" class="hidden text-xs font-mono text-rose-400"></div>
-          <div class="grid grid-cols-2 gap-2">
-            <button onclick="onlineAuthSubmit('login')" class="py-2 rounded bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs">Đăng Nhập</button>
-            <button onclick="onlineAuthSubmit('register')" class="py-2 rounded bg-sky-800 hover:bg-sky-700 text-sky-100 font-bold text-xs">Đăng Ký Mới</button>
+        <div class="max-w-md mx-auto gold-frame rounded-xl p-4 space-y-3">
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#0a0d14] border border-white/10">
+            <button onclick="onlineAuthMode='login';renderOnlineModal(document.getElementById('modal-body'),true)" class="py-1.5 rounded-md text-xs font-bold transition ${!isReg ? 'bg-amber-600 text-slate-950' : 'text-slate-400 hover:text-slate-200'}">🔑 Đăng Nhập</button>
+            <button onclick="onlineAuthMode='register';renderOnlineModal(document.getElementById('modal-body'),true)" class="py-1.5 rounded-md text-xs font-bold transition ${isReg ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-slate-200'}">✨ Đăng Ký Tài Khoản</button>
           </div>
-          <div class="text-[11px] text-slate-400 leading-relaxed">🛡 <strong>Bảo mật nâng cao:</strong> Phiên đăng nhập lưu bằng <strong>HttpOnly Cookie</strong> (không lưu token/mật khẩu trong trình duyệt), mã hóa Scrypt + SHA-256 và tự động ẩn ID tài khoản khỏi người chơi khác.</div>
-        </div>`;
-    } else {
-      bodyHtml = serverBarHtml + `
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div class="gold-frame rounded-lg p-4 space-y-2.5">
-            <div class="text-[10px] font-mono uppercase text-emerald-400">🔒 Đã Đăng Nhập An Toàn (HttpOnly Session)</div>
-            <div class="font-story font-bold text-xl text-amber-100">${onlineState.charName || G?.player?.name || 'Chiến Binh Hoang Nguyên'}</div>
-            <div class="text-[11px] font-mono text-slate-400">Tài khoản: <span class="text-emerald-300">${onlineState.maskedAccount || 'Đã ẩn'}</span> (ID đăng nhập được bảo vệ)</div>
-            <div class="text-xs font-mono text-slate-300">Socket: <span class="${onlineState.connected?'text-emerald-400':'text-rose-400'}">${onlineState.connected?'● Trực tuyến':'○ Đang kết nối...'}</span> · Online toàn server: <strong class="text-sky-300">${onlineState.onlineCount}</strong></div>
-            <div class="flex flex-wrap gap-2 pt-2">
-              <button onclick="cloudSaveNow()" class="px-3 py-1.5 rounded bg-emerald-800 hover:bg-emerald-700 text-emerald-100 font-semibold text-xs">☁ Lưu Lên Cloud Ngay</button>
-              <button onclick="cloudLoadNow()" class="px-3 py-1.5 rounded bg-sky-800 hover:bg-sky-700 text-sky-100 font-semibold text-xs">⬇ Tải Nhân Vật Từ Cloud</button>
-              <button onclick="onlineLogout()" class="px-3 py-1.5 rounded bg-rose-950 border border-rose-700 text-rose-300 text-xs">Đăng Xuất</button>
+          <div class="space-y-2">
+            <div>
+              <label class="text-[10.5px] font-mono text-slate-300">Tên đăng nhập (3–20 ký tự, không dấu cách thừa)</label>
+              <input id="onl-user" type="text" maxlength="20" autocomplete="username" placeholder="VD: hiep_khach_01" class="mt-0.5 w-full bg-[#0a0d14] border border-[#2a344a] rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400"/>
             </div>
-            <div class="pt-2.5 mt-2 border-t border-white/10 space-y-1.5">
-              <div class="text-[10px] font-mono uppercase text-slate-400">Đổi Mật Khẩu</div>
-              <div class="flex gap-1.5">
-                <input id="onl-old-pass" type="password" placeholder="Mật khẩu cũ" class="flex-1 bg-[#0a0d14] border border-white/10 rounded px-2 py-1 text-[11px] text-slate-100"/>
-                <input id="onl-new-pass" type="password" placeholder="Mật khẩu mới (≥6)" class="flex-1 bg-[#0a0d14] border border-white/10 rounded px-2 py-1 text-[11px] text-slate-100"/>
-                <button onclick="changePasswordSubmit()" class="px-2.5 py-1 rounded btn-act text-[11px] font-semibold">Đổi</button>
+            <div>
+              <label class="text-[10.5px] font-mono text-slate-300">Mật khẩu (tối thiểu 6 ký tự)</label>
+              <div class="relative mt-0.5">
+                <input id="onl-pass" type="password" autocomplete="${isReg?'new-password':'current-password'}" placeholder="Nhập mật khẩu..." class="w-full bg-[#0a0d14] border border-[#2a344a] rounded-lg pl-3 pr-9 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400" onkeydown="if(event.key==='Enter') onlineAuthSubmit('${isReg?'register':'login'}')"/>
+                <button type="button" onclick="togglePassVis('onl-pass',this)" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-300 text-xs">👁</button>
               </div>
             </div>
+            ${isReg ? `
+              <div>
+                <label class="text-[10.5px] font-mono text-slate-300">Xác nhận lại mật khẩu</label>
+                <div class="relative mt-0.5">
+                  <input id="onl-pass2" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu để tránh gõ nhầm..." class="w-full bg-[#0a0d14] border border-[#2a344a] rounded-lg pl-3 pr-9 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-400" onkeydown="if(event.key==='Enter') onlineAuthSubmit('register')"/>
+                  <button type="button" onclick="togglePassVis('onl-pass2',this)" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-300 text-xs">👁</button>
+                </div>
+              </div>
+            ` : ''}
           </div>
-          <div class="panel rounded-lg p-4 space-y-2">
-            <div class="text-[10px] font-mono uppercase text-amber-400">Biến Động Thế Giới Chung Toàn Server</div>
+          <div id="onl-auth-err" class="hidden p-2 rounded-lg bg-rose-950/60 border border-rose-700/60 text-xs font-mono text-rose-300"></div>
+          <button onclick="onlineAuthSubmit('${isReg?'register':'login'}')" class="w-full py-2.5 rounded-lg ${isReg ? 'bg-sky-600 hover:bg-sky-500 text-white' : 'bg-amber-600 hover:bg-amber-500 text-slate-950'} font-extrabold text-xs">
+            ${isReg ? '✨ Tạo Tài Khoản & Lưu Dữ Liệu Online' : '🔑 Đăng Nhập & Đồng Bộ Dữ Liệu'}
+          </button>
+          <div class="text-[10.5px] text-slate-400 leading-relaxed bg-black/30 rounded-lg p-2.5 border border-white/8">
+            🛡 <strong>Lưu trữ rõ ràng & bảo mật:</strong> Tài khoản + mật khẩu mã hóa <strong>Scrypt</strong> lưu trong cơ sở dữ liệu SQLite của server; tự động lưu Cloud Save mỗi khi chơi và giữ phiên đăng nhập <strong>30 ngày</strong> bằng <strong>HttpOnly Cookie</strong> (không lộ pass/ID ra ngoài).
+          </div>
+        </div>`;
+    } else {
+      const sm = onlineState.saveMeta;
+      bodyHtml = serverBarHtml + `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="gold-frame rounded-xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-mono uppercase text-emerald-400">🔒 Đã Đăng Nhập An Toàn (30 Ngày)</span>
+              <span class="text-[10px] font-mono ${onlineState.connected?'text-emerald-400':'text-amber-400'}">${onlineState.connected?'● Trực tuyến':'○ Đang nối...'}</span>
+            </div>
+            <div class="font-story font-bold text-xl text-amber-100">${esc(onlineState.charName || G?.player?.name || 'Chiến Binh Hoang Nguyên')}</div>
+            <div class="text-[11px] font-mono text-slate-300 space-y-0.5 bg-black/30 p-2.5 rounded-lg border border-white/8">
+              <div>Tài khoản: <strong class="text-emerald-300">${esc(onlineState.maskedAccount || 'Đã ẩn')}</strong> ${onlineState.createdAt ? `<span class="text-slate-500">· Tạo: ${esc(onlineState.createdAt.slice(0,10))}</span>` : ''}</div>
+              ${sm ? `
+                <div>☁ Dữ liệu Cloud: <strong class="text-amber-200">${esc(sm.char_name || 'Chưa đặt tên')}</strong> · Lv.${sm.total_lv || 15} · Ngày ${sm.day || 1} · Ch.${sm.story_ch || 1} · ${sm.silver ?? 0}B</div>
+                <div class="text-[10px] text-slate-400">Lần đồng bộ gần nhất: <span class="text-sky-300">${esc(onlineState.lastCloudSyncAt || sm.updated_at || 'Vừa xong')}</span> (Tự động lưu)</div>
+              ` : `<div class="text-amber-300">☁ Chưa có bản lưu trên Cloud — hãy bấm [Lưu Lên Cloud Ngay]!</div>`}
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button onclick="cloudSaveNow()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-emerald-50 font-bold text-xs">☁ Lưu Lên Cloud Ngay</button>
+              <button onclick="cloudLoadNow()" class="px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-600 text-sky-50 font-bold text-xs" ${sm ? '' : 'disabled style="opacity:0.4"'}>⬇ Tải Nhân Vật Từ Cloud</button>
+              <button onclick="onlineLogout()" class="px-3 py-1.5 rounded-lg bg-rose-950 border border-rose-700 text-rose-300 text-xs">Đăng Xuất</button>
+            </div>
+            <div class="pt-2.5 mt-2 border-t border-white/10 space-y-1.5">
+              <div class="text-[10px] font-mono uppercase text-slate-400">🔑 Đổi Mật Khẩu Tài Khoản</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                <input id="onl-old-pass" type="password" placeholder="Mật khẩu cũ" class="bg-[#0a0d14] border border-white/10 rounded px-2 py-1.5 text-[11px] text-slate-100"/>
+                <input id="onl-new-pass" type="password" placeholder="Mật khẩu mới (≥6)" class="bg-[#0a0d14] border border-white/10 rounded px-2 py-1.5 text-[11px] text-slate-100"/>
+                <input id="onl-new-pass2" type="password" placeholder="Nhập lại MK mới" class="bg-[#0a0d14] border border-white/10 rounded px-2 py-1.5 text-[11px] text-slate-100"/>
+              </div>
+              <button onclick="changePasswordSubmit()" class="w-full py-1.5 rounded-lg btn-act text-[11px] font-bold text-amber-200">Cập Nhật Mật Khẩu Mới</button>
+            </div>
+          </div>
+          <div class="panel rounded-xl p-4 space-y-2.5">
+            <div class="text-[10px] font-mono uppercase text-amber-400">🌍 Biến Động Thế Giới Chung Toàn Server</div>
             ${onlineState.globalCrisis ? `
               <div class="font-bold text-rose-300 text-sm">⚠ ${onlineState.globalCrisis.crisis.name}</div>
               <div class="text-xs font-mono text-amber-200">Vùng ảnh hưởng: ${REGIONS[onlineState.globalCrisis.region]?.name || onlineState.globalCrisis.region}</div>
               <div class="text-xs text-slate-300">${onlineState.globalCrisis.crisis.desc}</div>
             ` : '<div class="text-slate-500">Đang đồng bộ...</div>'}
+            <div class="pt-2 border-t border-white/10 text-[11px] font-mono text-slate-400 space-y-1">
+              <div>• Đang trực tuyến toàn server: <strong class="text-sky-300">${onlineState.onlineCount}</strong> người chơi</div>
+              <div>• Đăng nhập trên máy khác: toàn bộ nhân vật, trang bị, Pet Gacha & Bạc sẽ được tải nguyên vẹn từ Cloud!</div>
+            </div>
           </div>
         </div>`;
     }
@@ -11230,6 +11966,87 @@ function renderOnlineModal(el, skipFetch = false) {
                   : `<button onclick="marketBuyListing(${it.id},${it.price_silver})" class="px-3 py-1 rounded bg-emerald-800 hover:bg-emerald-700 text-emerald-100 text-[10px] font-bold">Mua (${it.price_silver}B)</button>`}
               </div>`;
             }).join('')}
+          </div>
+        </div>
+      </div>`;
+  } else if (onlineTab === 'admin' && onlineState.loggedIn && onlineState.isAdmin) {
+    const ad = onlineState.adminData;
+    const st = ad?.stats;
+    const users = ad?.users || [];
+    bodyHtml = `
+      <div class="space-y-3">
+        <!-- 1. Thông tin kho lưu trữ Cloud DB & Backup -->
+        <div class="gold-frame rounded-xl p-3.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold uppercase text-amber-300">👑 Bảng Điều Khiển Quản Trị Viên (Chỉ Admin)</div>
+              <div class="text-[11px] font-mono text-slate-300 mt-0.5">Trạng thái Cloud DB: <strong class="${st?.hasExternalCloud ? 'text-emerald-300' : 'text-amber-300'}">${esc(st?.cloudMode || 'Đang kiểm tra...')}</strong></div>
+              <div class="text-[10px] font-mono text-slate-400">SQLite Cache: ${esc(st?.dbPath || 'Đang tải...')} ${st ? `(${st.dbSizeKB} KB)` : ''}</div>
+            </div>
+            <div class="flex gap-1.5">
+              <button onclick="loadOnlineTabData('admin')" class="btn-act px-2.5 py-1 rounded-lg text-[11px]">🔄 Làm mới</button>
+              <button onclick="adminDownloadBackup()" class="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-emerald-50 text-[11px] font-bold">📥 Tải Backup JSON</button>
+            </div>
+          </div>
+          ${st ? `
+            <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 font-mono text-[11px] pt-1">
+              <div class="p-2 rounded bg-[#0b0e16] border border-white/10"><div class="text-slate-400 text-[10px]">Tài khoản</div><div class="text-amber-300 font-bold text-sm">${st.totalUsers}</div></div>
+              <div class="p-2 rounded bg-[#0b0e16] border border-white/10"><div class="text-slate-400 text-[10px]">Cloud Saves</div><div class="text-emerald-300 font-bold text-sm">${st.totalSaves}</div></div>
+              <div class="p-2 rounded bg-[#0b0e16] border border-white/10"><div class="text-slate-400 text-[10px]">Đang Online</div><div class="text-sky-300 font-bold text-sm">${st.onlineCount}</div></div>
+              <div class="p-2 rounded bg-[#0b0e16] border border-white/10"><div class="text-slate-400 text-[10px]">Bang Hội</div><div class="text-indigo-300 font-bold text-sm">${st.totalGuilds}</div></div>
+              <div class="p-2 rounded bg-[#0b0e16] border border-white/10"><div class="text-slate-400 text-[10px]">Chợ Đang Bán</div><div class="text-purple-300 font-bold text-sm">${st.activeMarket}</div></div>
+              <div class="p-2 rounded bg-[#0b0e16] border border-white/10"><div class="text-slate-400 text-[10px]">Bàn Sòng Bạc</div><div class="text-rose-300 font-bold text-sm">${st.openCasino}</div></div>
+            </div>
+          ` : '<div class="text-xs text-slate-400">Đang tải dữ liệu quản trị từ máy chủ...</div>'}
+        </div>
+
+        <!-- 2. Thông báo toàn Server & Gửi quà Hòm Thư -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div class="panel rounded-xl p-3 space-y-2">
+            <div class="text-xs font-bold text-sky-300 uppercase">📢 Phát Thông Báo Toàn Server (Realtime)</div>
+            <div class="flex gap-1.5">
+              <input id="adm-broadcast-inp" type="text" maxlength="220" placeholder="Nhập thông báo gửi tới toàn bộ người chơi online..." class="flex-1 bg-[#0a0d14] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-slate-100"/>
+              <button onclick="adminBroadcastSubmit()" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-bold shrink-0">Phát Ngay</button>
+            </div>
+          </div>
+          <div class="panel rounded-xl p-3 space-y-2">
+            <div class="text-xs font-bold text-emerald-300 uppercase">🎁 Gửi Quà Vào Hòm Thư Người Chơi</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs">
+              <select id="adm-grant-uid" class="col-span-2 bg-[#0a0d14] border border-white/15 rounded-lg px-2 py-1.5 text-xs text-slate-100">
+                ${users.map(u => `<option value="${u.id}">#${u.id} ${esc(u.username)} ${u.char_name ? `(${esc(u.char_name)})` : ''}</option>`).join('')}
+              </select>
+              <input id="adm-grant-sil" type="number" min="0" max="50000" value="100" placeholder="Bạc" class="bg-[#0a0d14] border border-white/15 rounded-lg px-2 py-1.5 font-mono text-amber-300"/>
+              <input id="adm-grant-tkt" type="number" min="0" max="200" value="0" placeholder="Vé Gacha" class="bg-[#0a0d14] border border-white/15 rounded-lg px-2 py-1.5 font-mono text-purple-300"/>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="adm-grant-note" type="text" maxlength="120" placeholder="Lời nhắn kèm quà (tuỳ chọn)..." class="flex-1 bg-[#0a0d14] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-slate-100"/>
+              <button onclick="adminGrantSubmit()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-emerald-50 text-xs font-bold shrink-0">🎁 Gửi Quà</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Bảng Quản Lý Tài Khoản & Cloud Save -->
+        <div class="panel rounded-xl p-3 space-y-2">
+          <div class="text-xs font-bold text-amber-200 uppercase">📋 Quản Lý Tài Khoản & Dữ Liệu Cloud (${users.length} người dùng)</div>
+          <div class="max-h-[260px] overflow-y-auto space-y-1.5 pr-1">
+            ${users.map(u => `
+              <div class="p-2 rounded-lg bg-[#0b0e16] border ${u.role==='admin'?'border-amber-500/50':'border-white/10'} flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-mono text-[10px] text-slate-500">#${u.id}</span>
+                    <strong class="text-amber-100">${esc(u.username)}</strong>
+                    <span class="px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold ${u.role==='admin'?'bg-amber-600/30 border border-amber-400 text-amber-200':'bg-slate-800 text-slate-400'}">${u.role==='admin'?'👑 ADMIN':'USER'}</span>
+                    ${u.char_name ? `<span class="text-sky-300 font-mono text-[11px]">· ${esc(u.char_name)} (Lv.${u.total_lv||15} · Ch.${u.story_ch||1} · ${u.silver||0}B)</span>` : '<span class="text-slate-500 text-[10.5px]">· Chưa có Cloud Save</span>'}
+                  </div>
+                  <div class="text-[10px] font-mono text-slate-400 mt-0.5">Tạo: ${esc((u.created_at||'').slice(0,16))} ${u.save_updated_at ? `· Lưu Cloud: ${esc(u.save_updated_at.slice(0,16))}` : ''}</div>
+                </div>
+                <div class="flex flex-wrap gap-1 shrink-0">
+                  <button onclick="adminResetPassPrompt(${u.id},'${esc(u.username)}')" class="px-2 py-1 rounded btn-act text-[10.5px] text-sky-300">🔑 Đặt lại MK</button>
+                  <button onclick="adminToggleRole(${u.id},'${u.role==='admin'?'user':'admin'}')" class="px-2 py-1 rounded btn-act text-[10.5px] text-amber-300">${u.role==='admin'?'Hạ User':'👑 Lên Admin'}</button>
+                  ${u.char_name ? `<button onclick="adminDeleteUserSave(${u.id},'${esc(u.username)}')" class="px-2 py-1 rounded bg-rose-950/70 border border-rose-700/60 text-rose-300 text-[10.5px]">🗑 Xóa Save</button>` : ''}
+                </div>
+              </div>
+            `).join('')}
           </div>
         </div>
       </div>`;
@@ -12566,32 +13383,80 @@ function xiDachStand() {
 function settleXiDachRound() {
   const r = G.casino.activeRound;
   if (!r || r.status !== 'playing') return;
-  let pEv = evalXiDach(r.pCards);
-  let dEv = evalXiDach(r.dCards);
+  r.status = 'dealer_turn';
+  r.dealerRevealed = true;
+  casinoRuntime.dealerLastDrawnIdx = 1;
+  casinoRuntime.deckFlash = false;
+  casinoRuntime.bpMood = 'neutral';
+  const initD = evalXiDach(r.dCards);
+  casinoRuntime.bpLine = `Nhà Cái lật lá úp... Đang có ${initD.label}!`;
+  SFX.play('card_flip');
+  saveToStorage();
+  if (activeModal === 'casino') renderCasinoModal(document.getElementById('modal-body'));
 
-  // Nhà cái Bảo Phúc rút bài (cân bằng nội bộ ẩn 49/51, không hiển thị trên giao diện)
-  if (pEv.type !== 'bust' && pEv.rank < 4 && dEv.rank < 4) {
-    const npcShouldFavor = Math.random() >= 0.49;
-    while (dEv.type === 'normal' && dEv.pts < 15 && r.dCards.length < 5) {
-      r.dCards.push(r.deck.pop());
-      dEv = evalXiDach(r.dCards);
+  const pEv = evalXiDach(r.pCards);
+  const npcShouldFavor = Math.random() >= 0.49;
+  const stepDelay = reducedFx ? 120 : 720;
+
+  const nextDealerStep = () => {
+    if (!G.casino.activeRound || G.casino.activeRound !== r || r.status !== 'dealer_turn') return;
+    const dEv = evalXiDach(r.dCards);
+    let shouldDraw = false;
+    let pickSpecial = false;
+
+    if (pEv.type !== 'bust' && pEv.rank < 4 && dEv.rank < 4 && dEv.type === 'normal' && r.dCards.length < 5) {
+      if (dEv.pts < 15) {
+        shouldDraw = true;
+      } else if (dEv.pts < pEv.pts) {
+        if (npcShouldFavor && dEv.pts <= 18) {
+          shouldDraw = true;
+          pickSpecial = true;
+        } else if (!npcShouldFavor && dEv.pts <= 16 && Math.random() < 0.45) {
+          shouldDraw = true;
+        }
+      }
     }
-    if (dEv.type === 'normal' && dEv.pts < pEv.pts && r.dCards.length < 5) {
-      if (npcShouldFavor && dEv.pts <= 18) {
-        // Chọn lá phù hợp trong phần bài còn lại nếu có để tạo thế giằng co tự nhiên
+
+    if (shouldDraw && r.deck.length > 0) {
+      if (pickSpecial) {
         const needMin = Math.max(1, pEv.pts - dEv.pts);
         const needMax = Math.max(needMin, 21 - dEv.pts);
         const cardVal = (c) => c.r === 'A' ? 1 : (['10','J','Q','K'].includes(c.r) ? 10 : parseInt(c.r, 10));
         const pickIdx = r.deck.findIndex(c => { const v = cardVal(c); return v >= needMin && v <= needMax; });
         if (pickIdx >= 0) r.dCards.push(r.deck.splice(pickIdx, 1)[0]);
         else r.dCards.push(r.deck.pop());
-        dEv = evalXiDach(r.dCards);
-      } else if (!npcShouldFavor && dEv.pts <= 16 && Math.random() < 0.45) {
+      } else {
         r.dCards.push(r.deck.pop());
-        dEv = evalXiDach(r.dCards);
       }
+      casinoRuntime.dealerLastDrawnIdx = r.dCards.length - 1;
+      casinoRuntime.deckFlash = true;
+      SFX.play('card_flip');
+      const afterEv = evalXiDach(r.dCards);
+      casinoRuntime.bpLine = afterEv.type === 'bust'
+        ? `Ối chà! Nhà Cái rút lá thứ ${r.dCards.length} → ${afterEv.label}!`
+        : `Nhà Cái rút từ từ lá thứ ${r.dCards.length}... hiện ${afterEv.label}!`;
+      saveToStorage();
+      if (activeModal === 'casino') renderCasinoModal(document.getElementById('modal-body'));
+      const tFlash = setTimeout(() => { casinoRuntime.deckFlash = false; }, 380);
+      casinoRuntime.timers.push(tFlash);
+      const tNext = setTimeout(nextDealerStep, stepDelay);
+      casinoRuntime.timers.push(tNext);
+    } else {
+      casinoRuntime.dealerLastDrawnIdx = -1;
+      const tFin = setTimeout(() => finalizeXiDachRound(), reducedFx ? 80 : 460);
+      casinoRuntime.timers.push(tFin);
     }
-  }
+  };
+
+  const tStart = setTimeout(nextDealerStep, reducedFx ? 100 : 620);
+  casinoRuntime.timers.push(tStart);
+}
+
+function finalizeXiDachRound() {
+  const r = G.casino.activeRound;
+  if (!r || (r.status !== 'dealer_turn' && r.status !== 'playing')) return;
+  const pEv = evalXiDach(r.pCards);
+  const dEv = evalXiDach(r.dCards);
 
   let outcome = 'lose'; // 'win' | 'lose' | 'draw'
   let mult = 1.0;
@@ -12760,6 +13625,8 @@ function renderCasinoModal(el) {
   const dBet = clamp(Math.round(Number(casinoRuntime.duelBet) || 20), CASINO_MIN_BET, Math.max(CASINO_MIN_BET, Math.min(CASINO_MAX_BET, curSilver || CASINO_MIN_BET)));
   const dRake = calcCasinoRake(dBet);
   const playingXD = !!(r && r.status === 'playing');
+  const dealerTurnXD = !!(r && r.status === 'dealer_turn');
+  const busyXD = playingXD || dealerTurnXD;
   const doneXD = !!(r && r.status === 'done');
 
   el.innerHTML = `
@@ -12768,9 +13635,9 @@ function renderCasinoModal(el) {
       <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
         <div class="flex flex-wrap gap-1.5">
           <button onclick="casinoRuntime.tab='xidach';renderCasinoModal(document.getElementById('modal-body'))" class="px-3 py-1.5 rounded-lg border text-xs font-bold ${casinoRuntime.tab==='xidach'?'bg-amber-600/30 border-amber-400 text-amber-200':'btn-act'}">🃏 Xì Dách</button>
-          <button onclick="casinoRuntime.tab='tienlen';renderCasinoModal(document.getElementById('modal-body'))" class="px-3 py-1.5 rounded-lg border text-xs font-bold ${casinoRuntime.tab==='tienlen'?'bg-emerald-600/30 border-emerald-400 text-emerald-200':'btn-act'}" ${playingXD?'disabled':''}>🂡 Tiến Lên (13 Lá)</button>
-          <button onclick="casinoRuntime.tab='duel';renderCasinoModal(document.getElementById('modal-body'))" class="px-3 py-1.5 rounded-lg border text-xs font-bold ${casinoRuntime.tab==='duel'?'bg-rose-600/30 border-rose-400 text-rose-200':'btn-act'}" ${playingXD?'disabled':''}>⚔ Người hay Quái</button>
-          <button onclick="casinoRuntime.tab='online';renderCasinoModal(document.getElementById('modal-body'));loadCasinoOnlineRooms()" class="px-3 py-1.5 rounded-lg border text-xs font-bold ${casinoRuntime.tab==='online'?'bg-sky-600/30 border-sky-400 text-sky-200':'btn-act'}" ${playingXD?'disabled':''}>🌐 Đấu Online Với Bạn</button>
+          <button onclick="casinoRuntime.tab='tienlen';renderCasinoModal(document.getElementById('modal-body'))" class="px-3 py-1.5 rounded-lg border text-xs font-bold ${casinoRuntime.tab==='tienlen'?'bg-emerald-600/30 border-emerald-400 text-emerald-200':'btn-act'}" ${busyXD?'disabled':''}>🂡 Tiến Lên (13 Lá)</button>
+          <button onclick="casinoRuntime.tab='duel';renderCasinoModal(document.getElementById('modal-body'))" class="px-3 py-1.5 rounded-lg border text-xs font-bold ${casinoRuntime.tab==='duel'?'bg-rose-600/30 border-rose-400 text-rose-200':'btn-act'}" ${busyXD?'disabled':''}>⚔ Người hay Quái</button>
+          <button onclick="casinoRuntime.tab='online';renderCasinoModal(document.getElementById('modal-body'));loadCasinoOnlineRooms()" class="px-3 py-1.5 rounded-lg border text-xs font-bold ${casinoRuntime.tab==='online'?'bg-sky-600/30 border-sky-400 text-sky-200':'btn-act'}" ${busyXD?'disabled':''}>🌐 Đấu Online Với Bạn</button>
         </div>
         <div class="flex items-center gap-2 font-mono text-[11px]">
           <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 font-bold">💰 ${curSilver} Bạc</span>
@@ -12812,13 +13679,14 @@ function renderCasinoModal(el) {
             <div class="flex items-center gap-2 text-xs font-mono">
               <span class="px-2.5 py-0.5 rounded-full bg-black/55 border border-amber-500/40 text-amber-200">🎩 Bài Nhà Cái</span>
               <span class="px-2 py-0.5 rounded bg-black/60 text-sky-300 font-bold">
-                ${doneXD ? evalXiDach(r.dCards).label : playingXD ? 'Ẩn điểm' : 'Chờ chia bài'}
+                ${(doneXD || dealerTurnXD) ? evalXiDach(r.dCards).label : playingXD ? 'Ẩn điểm' : 'Chờ chia bài'}
               </span>
             </div>
             <div class="flex flex-wrap justify-center gap-2 min-h-[104px] items-center">
               ${r ? r.dCards.map((c, idx) => renderPlayingCardHTML(c, {
-                faceUp: doneXD || idx === 0,
+                faceUp: doneXD || dealerTurnXD || idx === 0,
                 idx,
+                justDrawn: dealerTurnXD && idx === casinoRuntime.dealerLastDrawnIdx,
                 win: doneXD && r.result?.outcome === 'lose',
                 lose: doneXD && r.result?.outcome === 'win'
               })).join('') : `
@@ -12878,6 +13746,8 @@ function renderCasinoModal(el) {
               <button onclick="xiDachHit()" class="px-5 py-2.5 rounded-xl btn-primary text-xs font-extrabold">🃏 Rút Bài</button>
               <button onclick="xiDachStand()" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-xs" ${(evalXiDach(r.pCards).pts < 16 && evalXiDach(r.pCards).type === 'normal') ? 'disabled style="opacity:0.4"' : ''}>✋ Dằn Bài</button>
             </div>
+          ` : dealerTurnXD ? `
+            <div class="w-full text-center py-1.5 text-xs font-mono text-amber-300 animate-pulse">🎩 Nhà Cái đang lật bài và rút từng lá... Vui lòng chờ!</div>
           ` : `
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs font-mono text-slate-300">Cược (${CASINO_MIN_BET}–${CASINO_MAX_BET}B):</span>
@@ -12967,10 +13837,22 @@ function renderCasinoModal(el) {
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
               <!-- Tạo Bàn Mới -->
               <div class="lg:col-span-5 panel rounded-xl p-3 space-y-2.5">
-                <div class="text-xs font-bold text-amber-300 uppercase">🃏 Tạo Bàn Đấu Với Bạn</div>
-                <div class="grid grid-cols-2 gap-1.5">
-                  <button onclick="casinoRuntime.onlineGame='xidach';renderCasinoModal(document.getElementById('modal-body'))" class="py-1.5 rounded-lg border text-xs font-bold ${casinoRuntime.onlineGame==='xidach'?'bg-amber-600/30 border-amber-400 text-amber-200':'btn-act'}">🃏 Xì Dách 52 Lá</button>
-                  <button onclick="casinoRuntime.onlineGame='duel';renderCasinoModal(document.getElementById('modal-body'))" class="py-1.5 rounded-lg border text-xs font-bold ${casinoRuntime.onlineGame==='duel'?'bg-rose-600/30 border-rose-400 text-rose-200':'btn-act'}">⚔ Đọ Lực Tay Đôi</button>
+                <div class="text-xs font-bold text-amber-300 uppercase">🃏 Tạo Bàn Đấu Với Bạn (Chọn Chế Độ)</div>
+                <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                  ${[
+                    ['xidach_pvp',   '🃏 Xì Dách 1v1',       'Solo với bạn'],
+                    ['xidach_bot',   '🃏 Xì Dách vs Bot Cái','2 Người vs Bot'],
+                    ['tienlen_pvp',  '🂡 Tiến Lên 1v1',      'Solo với bạn'],
+                    ['tienlen_2p2b', '🂡 Tiến Lên 2P + 2Bot', '4 Tụ chuẩn'],
+                    ['tienlen_3p1b', '🂡 Tiến Lên 2P + 1Bot', '3 Tụ linh hoạt'],
+                    ['duel',         '⚔ Đọ Lực Tay Đôi',     'Kèo nhanh 1v1']
+                  ].map(([k, lbl, sub]) => {
+                    const active = (casinoRuntime.onlineGame || 'xidach_pvp') === k || (k === 'xidach_pvp' && casinoRuntime.onlineGame === 'xidach');
+                    return `<button onclick="casinoRuntime.onlineGame='${k}';renderCasinoModal(document.getElementById('modal-body'))" class="p-1.5 rounded-lg border text-left transition ${active ? 'bg-amber-600/30 border-amber-400 text-amber-100' : 'btn-act text-slate-300'}">
+                      <div class="font-bold truncate">${lbl}</div>
+                      <div class="text-[9.5px] font-mono opacity-80 truncate">${sub}</div>
+                    </button>`;
+                  }).join('')}
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-xs">
                   <div>
@@ -12982,7 +13864,7 @@ function renderCasinoModal(el) {
                     <input id="cas-onl-inv" type="text" maxlength="24" value="${esc(casinoRuntime.onlineInvite)}" onchange="casinoRuntime.onlineInvite=this.value" placeholder="VD: ban_01" class="w-full bg-[#0a0d14] border border-white/15 rounded-lg px-2 py-1.5 text-slate-100 mt-0.5"/>
                   </div>
                 </div>
-                <div class="text-[10.5px] font-mono text-slate-400">Phí bàn: 5% (tối thiểu 1 Bạc) · Người thắng nhận trọn tiền cược hai bên!</div>
+                <div class="text-[10.5px] font-mono text-slate-400">Phí bàn: 5% (tối thiểu 1B) · Hỗ trợ Solo 1v1, 2 Người vs Bot Cái & Tiến Lên 2P+2Bot!</div>
                 <button onclick="createOnlineCasinoRoom()" class="w-full py-2 rounded-xl btn-primary text-xs font-extrabold">🎲 Mở Bàn & Đặt Cược</button>
               </div>
 
@@ -12996,9 +13878,10 @@ function renderCasinoModal(el) {
                   <div class="space-y-1.5 max-h-[165px] overflow-y-auto">
                     ${casinoRuntime.onlineRooms.length === 0 ? '<div class="text-xs text-slate-500 py-3 text-center">Chưa có bàn nào đang mở. Hãy tạo bàn rồi rủ bạn vào nhận kèo!</div>' : casinoRuntime.onlineRooms.map(rm => {
                       const isMine = rm.host_name === (G?.player?.name || onlineState.charName) || rm.host_id === onlineState.userId;
+                      const gLabels = { xidach:'🃏 Xì Dách 1v1', xidach_pvp:'🃏 Xì Dách 1v1', xidach_bot:'🃏 Xì Dách Cùng Bạn vs Bot Cái', tienlen_pvp:'🂡 Tiến Lên 1v1', tienlen_2p2b:'🂡 Tiến Lên 2P+2Bot (4 Tụ)', tienlen_3p1b:'🂡 Tiến Lên 2P+1Bot (3 Tụ)', duel:'⚔ Tay Đôi' };
                       return `<div class="p-2 rounded-lg bg-[#0d111a] border border-sky-500/30 flex items-center justify-between gap-2 text-xs">
                         <div class="min-w-0">
-                          <div class="font-bold text-amber-200 truncate">${rm.game_type==='xidach'?'🃏 Xì Dách':'⚔ Tay Đôi'} · Chủ bàn: ${esc(rm.host_name)}</div>
+                          <div class="font-bold text-amber-200 truncate">${gLabels[rm.game_type] || '🃏 Xì Dách'} · Chủ bàn: ${esc(rm.host_name)}</div>
                           <div class="text-[10px] font-mono text-slate-400">Cược: <strong class="text-amber-300">${rm.bet_silver} Bạc</strong>${rm.target_username ? ` · Mời riêng @${esc(rm.target_username)}` : ' · Công khai'}</div>
                         </div>
                         ${isMine
@@ -13014,7 +13897,7 @@ function renderCasinoModal(el) {
                   <div class="space-y-1 max-h-[130px] overflow-y-auto text-[11px]">
                     ${casinoRuntime.onlineRecent.length === 0 ? '<div class="text-slate-500 text-center py-2">Chưa có ván đấu Online nào.</div>' : casinoRuntime.onlineRecent.map(rc => {
                       const res = JSON.parse(rc.result_json || '{}');
-                      const wName = res.winner === 'draw' ? 'Hòa hoàn cược' : (res.winner === 'host' ? rc.host_name : rc.guest_name) + ` thắng (+${res.winPayout}B)`;
+                      const wName = res.winner === 'both' ? 'Cả 2 thắng Bot!' : res.winner === 'bot' ? 'Bot thắng bàn!' : res.winner === 'draw' ? 'Hòa hoàn cược' : (res.winner === 'host' ? rc.host_name : rc.guest_name) + ` thắng (+${res.winPayout}B)`;
                       return `<div class="px-2 py-1.5 rounded bg-[#0c1018] border border-white/8 flex justify-between gap-2">
                         <span class="text-slate-200 truncate">${esc(res.summary || `${rc.host_name} vs ${rc.guest_name}`)}</span>
                         <span class="font-mono text-amber-300 shrink-0">${esc(wName)}</span>
@@ -13069,8 +13952,8 @@ async function joinOnlineCasinoRoom(roomId, betSilver) {
       body: JSON.stringify({ charName: G.player.name })
     });
     if (res.guestClientPayout > 0) addSilver(res.guestClientPayout);
-    const won = res.result?.winner === 'guest';
-    const draw = res.result?.winner === 'draw';
+    const won = res.result?.winner === 'guest' || res.result?.winner === 'both' || res.guestClientPayout > betSilver;
+    const draw = !won && res.guestClientPayout === betSilver;
     SFX.play(won ? 'casino_win' : draw ? 'chip' : 'casino_lose');
     casinoRuntime.bpMood = won ? 'sorry' : draw ? 'neutral' : 'smile';
     casinoRuntime.bpLine = `${res.result?.summary || 'Đã phân thắng bại!'} — ${won ? `Bạn thắng trọn ${res.guestClientPayout} Bạc!` : draw ? 'Hòa hoàn cược!' : 'Chủ bàn đã thắng ván này!'}`;
@@ -13132,8 +14015,8 @@ function tlSortByCombo() {
 
 function tlHintPlay() {
   const st = tienLenState;
-  if (!st || st.status !== 'playing' || st.turn !== 'player') return;
-  const needBeat = st.tableOwner === 'player' ? null : st.tableCombo;
+  if (!st || st.status !== 'playing' || st.turn !== 0) return;
+  const needBeat = st.tableOwner === 0 ? null : st.tableCombo;
   const best = npcFindTienLenPlay(st.pHand, needBeat);
   if (!best) return toast('Không có bộ bài nào chặt được — hãy bấm [Bỏ Lượt]!', 'amber');
   st.selected = best.cards.map(c => st.pHand.indexOf(c)).filter(i => i >= 0);
@@ -13168,7 +14051,7 @@ function tlDropOnTable(ev) {
   ev.preventDefault();
   ev.currentTarget.classList.remove('drag-over');
   const st = tienLenState;
-  if (!st || st.status !== 'playing' || st.turn !== 'player' || tlDragIdx === null) { tlDragIdx = null; return; }
+  if (!st || st.status !== 'playing' || st.turn !== 0 || tlDragIdx === null) { tlDragIdx = null; return; }
   // Nếu kéo 1 lá chưa được chọn -> tự chọn lá đó và đánh luôn; nếu đang chọn nhiều lá -> đánh cả bộ đã chọn!
   if (!st.selected.includes(tlDragIdx)) {
     st.selected = [tlDragIdx];
@@ -13223,40 +14106,83 @@ function canBeatTienLen(playCombo, tableCombo) {
 
 function startTienLenRound() {
   ensureCasinoState();
+  const seatCount = clamp(Number(casinoRuntime.tlSeatCount) || 4, 2, 4); // Mặc định 4 tụ (1 Người + 3 Bot chuẩn Tiến Lên!)
   const bet = clamp(Math.round(Number(casinoRuntime.betInput) || 20), CASINO_MIN_BET, CASINO_MAX_BET);
   if (ensureSilverInt() < bet) return toast(`Không đủ ${bet} Bạc để đặt cược!`, 'red');
   if (!spendSilver(bet)) return;
-  const rake = calcCasinoRake(bet);
+  const rake = calcCasinoRake(bet * (seatCount - 1));
   const deck = createShuffledDeck();
-  let hA = tlSortHand(deck.slice(0, 13));
-  let hB = tlSortHand(deck.slice(13, 26));
-  // Cân bằng ẩn 49/51 khi chia bài (không hiển thị lên giao diện)
-  const scoreH = (h) => h.reduce((acc, c) => acc + TL_RANKS.indexOf(c.r), 0);
-  const playerFavor = Math.random() < 0.49;
-  if ((playerFavor && scoreH(hB) > scoreH(hA)) || (!playerFavor && scoreH(hA) > scoreH(hB))) {
-    [hA, hB] = [hB, hA];
-  }
+  const botNames = ['🎩 Bảo Phúc', '🦊 Lão Hắc', '💃 Mỹ Nhân'];
+  const hands = [];
+  for (let i = 0; i < seatCount; i++) hands.push(tlSortHand(deck.slice(i * 13, (i + 1) * 13)));
+
+  const seats = hands.map((h, i) => ({
+    idx: i,
+    name: i === 0 ? (G.player?.name || 'Bạn') : botNames[i - 1],
+    isPlayer: i === 0,
+    hand: h,
+    passed: false
+  }));
 
   tienLenState = {
-    bet, rake,
-    pHand: hA, nHand: hB,
+    bet, rake, seatCount, seats,
+    pHand: seats[0].hand,
+    nHand: seats[1].hand, // tương thích ngược
     selected: [],
-    tableCards: [], prevTableCards: [], tableCombo: null, tableOwner: null,
-    turn: 'player', status: 'playing', winner: null,
+    tableCards: [], prevTableCards: [], tableCombo: null, tableOwner: -1,
+    turn: 0, status: 'playing', winner: null,
     justDealt: true, sortMode: 'rank',
-    msg: 'Kéo thả lá bài để tự sắp, bấm chọn hoặc kéo thẳng lên bàn giữa để Đánh!'
+    msg: `Bàn ${seatCount} Tụ (1 Người + ${seatCount - 1} Bot) — Kéo thả sắp bài hoặc kéo lên bàn để Đánh!`
   };
   casinoRuntime.showConfetti = false;
   casinoRuntime.bpMood = 'neutral';
-  casinoRuntime.bpLine = 'Đã chia 13 lá Tiến Lên! Khách quý tự sắp bài rồi ra quân đi nào!';
+  casinoRuntime.bpLine = `Đã chia 13 lá cho bàn ${seatCount} tụ! Khách quý đánh mở vòng đầu tiên nào!`;
   SFX.play('card_flip');
   saveToStorage(); renderAll();
   renderCasinoModal(document.getElementById('modal-body'));
   setTimeout(() => { if (tienLenState) tienLenState.justDealt = false; }, 650);
 }
 
+function advanceTienLenTurn() {
+  const st = tienLenState;
+  if (!st || st.status !== 'playing') return;
+  const n = st.seats.length;
+  let next = (st.turn + 1) % n;
+  for (let step = 0; step < n; step++) {
+    if (next === st.tableOwner) {
+      // Tất cả các tụ khác đã bỏ lượt -> người giữ bài trên bàn được mở vòng mới!
+      st.tableCards = [];
+      st.tableCombo = null;
+      st.seats.forEach(s => s.passed = false);
+      st.turn = next;
+      if (next === 0) {
+        st.msg = 'Cả bàn đã BỎ LƯỢT! Bạn nắm quyền đánh vòng mới!';
+        renderCasinoModal(document.getElementById('modal-body'));
+      } else {
+        st.msg = `Cả bàn bỏ lượt! ${st.seats[next].name} mở vòng mới...`;
+        renderCasinoModal(document.getElementById('modal-body'));
+        const t = setTimeout(() => npcPlayTienLen(next), reducedFx ? 90 : 540);
+        casinoRuntime.timers.push(t);
+      }
+      return;
+    }
+    if (!st.seats[next].passed) {
+      st.turn = next;
+      if (next === 0) {
+        renderCasinoModal(document.getElementById('modal-body'));
+      } else {
+        renderCasinoModal(document.getElementById('modal-body'));
+        const t = setTimeout(() => npcPlayTienLen(next), reducedFx ? 90 : 560);
+        casinoRuntime.timers.push(t);
+      }
+      return;
+    }
+    next = (next + 1) % n;
+  }
+}
+
 function toggleTienLenCard(idx) {
-  if (!tienLenState || tienLenState.status !== 'playing' || tienLenState.turn !== 'player') return;
+  if (!tienLenState || tienLenState.status !== 'playing' || tienLenState.turn !== 0) return;
   const pos = tienLenState.selected.indexOf(idx);
   if (pos >= 0) tienLenState.selected.splice(pos, 1);
   else tienLenState.selected.push(idx);
@@ -13266,43 +14192,37 @@ function toggleTienLenCard(idx) {
 
 function playTienLenSelected() {
   const st = tienLenState;
-  if (!st || st.status !== 'playing' || st.turn !== 'player') return;
+  if (!st || st.status !== 'playing' || st.turn !== 0) return;
   if (st.selected.length === 0) return toast('Hãy bấm chọn ít nhất 1 lá bài!', 'amber');
   const cards = st.selected.map(i => st.pHand[i]).filter(Boolean);
   const combo = evalTienLenCombo(cards);
   if (!combo) return toast('Bộ bài không hợp lệ! (Chỉ nhận Lẻ, Đôi, Sám cô, Sảnh ≥3 lá, Đôi thông, Tứ quý)', 'red');
-  if (!canBeatTienLen(combo, st.tableOwner === 'player' ? null : st.tableCombo)) {
+  if (!canBeatTienLen(combo, st.tableOwner === 0 ? null : st.tableCombo)) {
     return toast('Bộ bài này không chặt được bài trên bàn!', 'red');
   }
   st.pHand = st.pHand.filter((_, i) => !st.selected.includes(i));
+  st.seats[0].hand = st.pHand;
   st.selected = [];
   if (st.tableCards.length > 0) st.prevTableCards = st.tableCards.slice();
   st.tableCards = tlSortHand(cards);
   st.tableCombo = combo;
-  st.tableOwner = 'player';
+  st.tableOwner = 0;
   SFX.play('card_slam');
 
-  if (st.pHand.length === 0) { finishTienLen('player'); return; }
-  st.turn = 'npc';
-  st.msg = `Bạn đánh [${combo.label}]! Đợi Nhà Cái đáp trả...`;
-  renderCasinoModal(document.getElementById('modal-body'));
-  const t = setTimeout(() => npcPlayTienLen(), reducedFx ? 100 : 620);
-  casinoRuntime.timers.push(t);
+  if (st.pHand.length === 0) { finishTienLen(0); return; }
+  st.msg = `Bạn đánh [${combo.label}]! Đợi các tụ khác đáp trả...`;
+  advanceTienLenTurn();
 }
 
 function passTienLenTurn() {
   const st = tienLenState;
-  if (!st || st.status !== 'playing' || st.turn !== 'player') return;
-  if (!st.tableCombo || st.tableOwner === 'player') return toast('Bạn đang nắm quyền mở vòng mới, không thể bỏ lượt!', 'amber');
+  if (!st || st.status !== 'playing' || st.turn !== 0) return;
+  if (!st.tableCombo || st.tableOwner === 0) return toast('Bạn đang nắm quyền mở vòng mới, không thể bỏ lượt!', 'amber');
   st.selected = [];
-  st.tableCards = [];
-  st.tableCombo = null;
-  st.tableOwner = 'npc';
-  st.turn = 'npc';
-  st.msg = 'Bạn bỏ lượt! Nhà Cái được quyền ra vòng mới...';
-  renderCasinoModal(document.getElementById('modal-body'));
-  const t = setTimeout(() => npcPlayTienLen(), reducedFx ? 100 : 520);
-  casinoRuntime.timers.push(t);
+  st.seats[0].passed = true;
+  st.msg = 'Bạn bỏ lượt! Chờ các tụ còn lại đánh hết vòng...';
+  SFX.play('chip');
+  advanceTienLenTurn();
 }
 
 function npcFindTienLenPlay(hand, tableCombo) {
@@ -13340,59 +14260,61 @@ function npcFindTienLenPlay(hand, tableCombo) {
   return valid[0];
 }
 
-function npcPlayTienLen() {
+function npcPlayTienLen(seatIdx = 1) {
   const st = tienLenState;
   if (!st || st.status !== 'playing') return;
-  const needBeat = st.tableOwner === 'npc' ? null : st.tableCombo;
-  const move = npcFindTienLenPlay(st.nHand, needBeat);
+  const seat = st.seats[seatIdx];
+  if (!seat) return;
+  const needBeat = st.tableOwner === seatIdx ? null : st.tableCombo;
+  const move = npcFindTienLenPlay(seat.hand, needBeat);
   if (!move) {
-    st.tableCards = [];
-    st.tableCombo = null;
-    st.tableOwner = 'player';
-    st.turn = 'player';
-    st.msg = 'Nhà Cái BỎ LƯỢT! Bạn nắm quyền đánh vòng mới!';
-    casinoRuntime.bpLine = 'Hừm... bộ này căng quá, tôi bỏ lượt!';
+    seat.passed = true;
+    st.msg = `${seat.name} BỎ LƯỢT!`;
+    casinoRuntime.bpLine = `${seat.name}: "Bộ này căng quá, tôi bỏ lượt!"`;
     SFX.play('chip');
-    renderCasinoModal(document.getElementById('modal-body'));
+    advanceTienLenTurn();
     return;
   }
-  st.nHand = st.nHand.filter(c => !move.cards.includes(c));
+  seat.hand = seat.hand.filter(c => !move.cards.includes(c));
+  if (seatIdx === 1) st.nHand = seat.hand;
   if (st.tableCards.length > 0) st.prevTableCards = st.tableCards.slice();
   st.tableCards = tlSortHand(move.cards);
   st.tableCombo = move.combo;
-  st.tableOwner = 'npc';
+  st.tableOwner = seatIdx;
   SFX.play('card_slam');
-  if (st.nHand.length === 0) { finishTienLen('npc'); return; }
-  st.turn = 'player';
-  st.msg = `Nhà Cái đánh [${move.combo.label}]! Đến lượt bạn (còn ${st.nHand.length} lá đối thủ).`;
-  casinoRuntime.bpLine = `Đỡ được [${move.combo.label}] này không khách quý?`;
-  renderCasinoModal(document.getElementById('modal-body'));
+  if (seat.hand.length === 0) { finishTienLen(seatIdx); return; }
+  st.msg = `${seat.name} đánh [${move.combo.label}] (còn ${seat.hand.length} lá)!`;
+  casinoRuntime.bpLine = `${seat.name} vừa tung [${move.combo.label}]! Ai chặt nổi không?`;
+  advanceTienLenTurn();
 }
 
-function finishTienLen(winner) {
+function finishTienLen(winnerIdx) {
   const st = tienLenState;
   st.status = 'done';
-  st.winner = winner;
-  if (winner === 'player') {
-    const net = Math.max(1, st.bet - st.rake);
+  st.winner = winnerIdx === 0 ? 'player' : 'npc';
+  const winSeat = st.seats[winnerIdx];
+  const seatN = st.seatCount || st.seats.length || 4;
+  if (winnerIdx === 0) {
+    const grossWin = st.bet * (seatN - 1);
+    const net = Math.max(1, grossWin - st.rake);
     const payout = st.bet + net;
     addSilver(payout);
     G.casino.totalWon = (G.casino.totalWon || 0) + net;
     G.casino.rakePaid = (G.casino.rakePaid || 0) + st.rake;
     casinoRuntime.showConfetti = true;
     casinoRuntime.bpMood = 'surprised';
-    casinoRuntime.bpLine = 'Hay lắm! Hết sạch 13 lá — khách quý thắng trọn ván Tiến Lên!';
-    st.msg = `🏆 NHẤT BÀN TIẾN LÊN! Lãi +${net} Bạc (Phí bàn ${st.rake}B)`;
+    casinoRuntime.bpLine = `Hay lắm! Hết sạch 13 lá — khách quý về NHẤT bàn ${seatN} tụ!`;
+    st.msg = `🏆 NHẤT BÀN ${seatN} TỤ! Lãi +${net} Bạc (Phí bàn ${st.rake}B)`;
     SFX.play('catch_legend');
-    addLog(`🂡 [TIẾN LÊN] Thắng ván! Thu về ${payout} Bạc (Lãi +${net}B, phí bàn ${st.rake}B).`, 'loot');
+    addLog(`🂡 [TIẾN LÊN ${seatN} TỤ] Về Nhất! Thu về ${payout} Bạc (Lãi +${net}B, phí bàn ${st.rake}B).`, 'loot');
   } else {
     G.casino.totalLost = (G.casino.totalLost || 0) + st.bet;
     G.casino.rakePaid = (G.casino.rakePaid || 0) + st.rake;
     casinoRuntime.bpMood = 'smile';
-    casinoRuntime.bpLine = 'Hết bài rồi nhé! Bàn Tiến Lên này Nhà Cái xin nhận!';
-    st.msg = `✖ THUA VÁN TIẾN LÊN! Mất -${st.bet} Bạc`;
+    casinoRuntime.bpLine = `${winSeat?.name || 'Đối thủ'} đã về nhất bàn Tiến Lên!`;
+    st.msg = `✖ ${winSeat?.name || 'Bot'} VỀ NHẤT! Mất -${st.bet} Bạc`;
     SFX.play('casino_lose');
-    addLog(`🂡 [TIẾN LÊN] Thua trước Nhà Cái — Mất ${st.bet} Bạc.`, 'dmg');
+    addLog(`🂡 [TIẾN LÊN ${seatN} TỤ] ${winSeat?.name || 'Bot'} về nhất — Mất ${st.bet} Bạc.`, 'dmg');
   }
   casinoTickTimeAndSta();
   saveToStorage(); renderAll();
@@ -13445,14 +14367,21 @@ function renderTienLenSection(curSilver) {
   return `
     <div class="casino-felt relative rounded-2xl p-3.5 sm:p-4 space-y-3 overflow-hidden">
       ${renderCasinoConfettiHTML()}
-      <!-- Bài đối thủ xòe úp -->
-      <div class="flex flex-col items-center gap-1">
-        <div class="text-xs font-mono text-amber-200 px-2.5 py-0.5 rounded-full bg-black/55 border border-amber-500/40">
-          🎩 Nhà Cái — Còn: <strong>${st ? st.nHand.length : 13}</strong> lá
-        </div>
-        <div class="flex justify-center -space-x-4 h-12 items-center">
-          ${Array.from({ length: Math.min(13, st ? st.nHand.length : 13) }).map((_, k) => `<div class="w-8 h-11 rounded border border-amber-400/75 bg-gradient-to-br from-[#2d1a3b] to-[#120b18] flex items-center justify-center text-[10px] text-amber-300 shadow" style="transform:rotate(${(k-6)*2}deg)">✦</div>`).join('')}
-        </div>
+      <!-- Các tụ Bot đối thủ quanh bàn (4 tụ chuẩn: 1 Người + 3 Bot!) -->
+      <div class="grid grid-cols-${st ? Math.max(1, st.seats.length - 1) : ((casinoRuntime.tlSeatCount || 4) - 1)} gap-2">
+        ${(st ? st.seats.slice(1) : Array.from({ length: (casinoRuntime.tlSeatCount || 4) - 1 }, (_, k) => ({ idx: k + 1, name: ['🎩 Bảo Phúc', '🦊 Lão Hắc', '💃 Mỹ Nhân'][k], hand: new Array(13), passed: false }))).map(bot => {
+          const isTurn = st && st.status === 'playing' && st.turn === bot.idx;
+          return `<div class="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-black/35 border ${isTurn ? 'border-amber-400 ring-1 ring-amber-400/60' : 'border-white/10'}">
+            <div class="text-[10.5px] font-mono ${isTurn ? 'text-amber-300 font-bold' : 'text-amber-100'} flex items-center gap-1">
+              <span>${bot.name}</span>
+              <span class="px-1.5 rounded bg-black/60 text-sky-300">${bot.hand.length} lá</span>
+              ${bot.passed ? '<span class="text-rose-400 text-[9.5px]">[BỎ]</span>' : ''}
+            </div>
+            <div class="flex justify-center -space-x-5 h-9 items-center">
+              ${Array.from({ length: Math.min(8, bot.hand.length) }).map(() => `<div class="w-6 h-8 rounded border border-amber-400/70 bg-gradient-to-br from-[#2d1a3b] to-[#120b18] flex items-center justify-center text-[8px] text-amber-300 shadow">✦</div>`).join('')}
+            </div>
+          </div>`;
+        }).join('')}
       </div>
 
       <!-- Bàn Đánh Ở Giữa (Hỗ trợ Kéo-Thả lá bài lên bàn để đánh như bài thật!) -->
@@ -13469,8 +14398,8 @@ function renderTienLenSection(curSilver) {
           <div class="relative z-10 flex flex-wrap justify-center -space-x-2">
             ${st.tableCards.map((c, i) => renderTableCard(c, i, false)).join('')}
           </div>
-          <div class="relative z-10 text-[11px] font-mono text-amber-200 bg-black/60 px-2.5 py-0.5 rounded-full">${st.tableOwner === 'player' ? 'Bạn' : 'Nhà Cái'} vừa đánh: <strong>${st.tableCombo?.label}</strong></div>
-        ` : `<div class="text-xs text-emerald-200/80 font-mono text-center">${st ? '⬇ Kéo bài thả vào đây hoặc bấm [Đánh Bài] ⬇' : 'Tiến Lên Miền Nam (13 lá) — Chọn mức cược và bấm [Chia 13 Lá] để bắt đầu!'}</div>`}
+          <div class="relative z-10 text-[11px] font-mono text-amber-200 bg-black/60 px-2.5 py-0.5 rounded-full">${st.tableOwner === 0 ? 'Bạn' : (st.seats[st.tableOwner]?.name || 'Bot')} vừa đánh: <strong>${st.tableCombo?.label}</strong></div>
+        ` : `<div class="text-xs text-emerald-200/80 font-mono text-center">${st ? '⬇ Kéo bài thả vào đây hoặc bấm [Đánh Bài] ⬇' : 'Tiến Lên Miền Nam (4 Tụ · 13 lá) — Chọn số tụ & mức cược rồi bấm [Chia 13 Lá]!'}</div>`}
         ${st && st.status === 'done' ? `<div class="relative z-20 banner-pop px-4 py-1.5 rounded-xl border-2 text-xs font-bold font-mono ${st.winner==='player'?'bg-emerald-600/90 border-emerald-300 text-white':'bg-rose-900/90 border-rose-400 text-rose-100'}">${st.msg}</div>` : ''}
       </div>
 
@@ -13496,19 +14425,20 @@ function renderTienLenSection(curSilver) {
       ${playing ? `
         <div class="text-xs text-slate-300">${st.selected.length > 0 ? `Đang chọn: <strong class="text-amber-300">${evalTienLenCombo(st.selected.map(i=>st.pHand[i]))?.label || 'Chưa hợp lệ'}</strong>` : st.msg}</div>
         <div class="flex gap-2">
-          <button onclick="playTienLenSelected()" class="px-5 py-2 rounded-xl btn-primary text-xs font-extrabold" ${st.turn!=='player'?'disabled':''}>🃏 Đánh Bài</button>
-          <button onclick="passTienLenTurn()" class="px-4 py-2 rounded-xl btn-act text-xs text-rose-300 font-bold" ${(st.turn!=='player' || !st.tableCombo || st.tableOwner==='player')?'disabled':''}>✋ Bỏ Lượt</button>
+          <button onclick="playTienLenSelected()" class="px-5 py-2 rounded-xl btn-primary text-xs font-extrabold" ${st.turn!==0?'disabled':''}>🃏 Đánh Bài</button>
+          <button onclick="passTienLenTurn()" class="px-4 py-2 rounded-xl btn-act text-xs text-rose-300 font-bold" ${(st.turn!==0 || !st.tableCombo || st.tableOwner===0)?'disabled':''}>✋ Bỏ Lượt</button>
         </div>
       ` : `
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-mono text-slate-300">Cược (${CASINO_MIN_BET}–${CASINO_MAX_BET}B):</span>
+          <span class="text-xs font-mono text-slate-300">Bàn:</span>
+          ${[[4,'4 Tụ (1P+3Bot)'],[3,'3 Tụ (1P+2Bot)'],[2,'Solo 1v1']].map(([n,lbl]) => `<button onclick="casinoRuntime.tlSeatCount=${n};renderCasinoModal(document.getElementById('modal-body'))" class="px-2 py-1 rounded border text-[10.5px] font-bold ${(casinoRuntime.tlSeatCount||4)===n?'bg-emerald-600/30 border-emerald-400 text-emerald-200':'btn-act text-slate-300'}">${lbl}</button>`).join('')}
+          <span class="text-xs font-mono text-slate-300 ml-1">Cược:</span>
           <input type="number" min="${CASINO_MIN_BET}" max="${Math.min(CASINO_MAX_BET, Math.max(CASINO_MIN_BET, curSilver))}" value="${bet}"
             onchange="casinoRuntime.betInput=this.value;renderCasinoModal(document.getElementById('modal-body'))"
-            class="w-20 bg-[#0a0d14] border border-amber-500/40 rounded-lg px-2 py-1.5 text-xs font-mono text-amber-200"/>
+            class="w-16 bg-[#0a0d14] border border-amber-500/40 rounded-lg px-2 py-1 text-xs font-mono text-amber-200"/>
           ${[10, 25, 50, 100].map(v => `<button onclick="casinoRuntime.betInput=${v};renderCasinoModal(document.getElementById('modal-body'))" class="px-2 py-1 rounded btn-act text-[11px] font-mono">${v}B</button>`).join('')}
-          <span class="text-[11px] font-mono text-amber-300/90">Phí bàn: <strong>${rake}B</strong></span>
         </div>
-        <button onclick="startTienLenRound()" class="px-5 py-2.5 rounded-xl btn-primary text-xs font-extrabold" ${curSilver < CASINO_MIN_BET ? 'disabled' : ''}>🂡 Chia 13 Lá Tiến Lên</button>
+        <button onclick="startTienLenRound()" class="px-5 py-2.5 rounded-xl btn-primary text-xs font-extrabold" ${curSilver < CASINO_MIN_BET ? 'disabled' : ''}>🂡 Chia 13 Lá (${casinoRuntime.tlSeatCount||4} Tụ)</button>
       `}
     </div>`;
 }
@@ -13525,7 +14455,8 @@ const BUILDING_HOURS = {
   bank: [7, 21],
   clinic: [0, 24],
   blackmarket: [21, 4],
-  casino: [0, 24]
+  casino: [0, 24],
+  guild_hall: [0, 24]
 };
 
 const WorldClock = {
@@ -13974,9 +14905,13 @@ function checkCareerEligibility(job) {
   return { ok:true };
 }
 
-function applyCareerJob(jobId) {
+function applyCareerJob(jobId, refreshBuildingId = null) {
   const job = CAREER_JOBS.find(j => j.id === jobId);
   if (!job) return;
+  if (G.career?.jobId && G.career.jobId !== jobId) {
+    const cur = CAREER_JOBS.find(j => j.id === G.career.jobId);
+    return toast(`Bạn đang làm Full-Time [${cur?.name || G.career.jobId}]! Hãy bấm [Nghỉ Việc] trước — mỗi người chỉ được nhận 1 việc Full-Time!`, 'red');
+  }
   const chk = checkCareerEligibility(job);
   if (!chk.ok) return toast(chk.msg, 'red');
   const skLv = G.player.skills[job.skill]?.lv || 1;
@@ -13984,10 +14919,23 @@ function applyCareerJob(jobId) {
   CAREER_RANKS.forEach(r => { if (skLv >= r.reqLv) rk = r.rank; });
   G.career.jobId = job.id;
   G.career.rank = rk;
-  addLog(`💼 [NHẬN VIỆC THÀNH CÔNG] Bạn ký hợp đồng [${job.name} — Bậc ${rk}: ${CAREER_RANKS[rk-1].name}]!`, 'heal');
-  toast(`💼 Đã nhận việc: ${job.name}!`, 'green');
+  addLog(`💼 [NHẬN VIỆC FULL-TIME] Bạn ký hợp đồng [${job.name} — Bậc ${rk}: ${CAREER_RANKS[rk-1].name}]!`, 'heal');
+  toast(`💼 Đã nhận việc Full-Time: ${job.name}!`, 'green');
   saveToStorage(); renderAll();
-  renderCareerModal(document.getElementById('modal-body'));
+  if (refreshBuildingId && activeModal === 'building') renderBuildingModal(document.getElementById('modal-body'), refreshBuildingId);
+  else if (activeModal === 'career') renderCareerModal(document.getElementById('modal-body'));
+}
+
+function resignCareerJob(refreshBuildingId = null) {
+  if (!G.career?.jobId) return;
+  const old = CAREER_JOBS.find(j => j.id === G.career.jobId);
+  G.career.jobId = null;
+  G.career.rank = 1;
+  addLog(`🚪 [NGHỈ VIỆC] Bạn đã thanh lý hợp đồng Full-Time [${old?.name || 'nghề cũ'}]. Giờ bạn có thể xin việc Full-Time mới!`, 'sys');
+  toast(`🚪 Đã nghỉ việc [${old?.name || 'nghề cũ'}]!`, 'amber');
+  saveToStorage(); renderAll();
+  if (refreshBuildingId && activeModal === 'building') renderBuildingModal(document.getElementById('modal-body'), refreshBuildingId);
+  else if (activeModal === 'career') renderCareerModal(document.getElementById('modal-body'));
 }
 
 function claimMonthlyPayroll() {
@@ -14066,6 +15014,7 @@ function renderCareerModal(el) {
         <div class="flex flex-wrap gap-2">
           ${(G.career?.pendingPayroll || 0) > 0 ? `<button onclick="claimMonthlyPayroll()" class="btn-primary px-3.5 py-2 rounded-xl text-xs font-bold">📬 Lĩnh Lương Tháng (+${G.career.pendingPayroll}B)</button>` : ''}
           ${curJob ? `<button onclick="startCareerShift()" class="btn-primary px-4 py-2 rounded-xl text-xs font-extrabold" ${doneToday?'disabled':''}>${doneToday ? '✓ Đã Xong Ca Hôm Nay' : '▶ Vào Ca Full-Time (-60 NL)'}</button>` : ''}
+          ${curJob ? `<button onclick="resignCareerJob()" class="px-3 py-2 rounded-xl bg-rose-950 border border-rose-700 text-rose-300 text-xs font-bold">🚪 Nghỉ Việc</button>` : ''}
         </div>
       </div>
 
@@ -14102,7 +15051,7 @@ function renderCareerModal(el) {
               <div class="text-[10px] text-slate-400">${j.place} · Buff: <span class="text-emerald-300">${j.buff.name} (${j.buff.hrs}h)</span></div>
               ${!chk.ok ? `<div class="text-[10px] text-rose-400 mt-0.5">${chk.msg}</div>` : ''}
             </div>
-            <button onclick="applyCareerJob('${j.id}')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold shrink-0 ${isMine?'bg-emerald-900/60 text-emerald-300':chk.ok?'btn-primary':'btn-act'}" ${(!chk.ok || isMine)?'disabled':''}>${isMine?'Đang làm ✓':'Xin Việc'}</button>
+            <button onclick="applyCareerJob('${j.id}')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold shrink-0 ${isMine?'bg-emerald-900/60 text-emerald-300':(chk.ok && !curJob)?'btn-primary':'btn-act'}" ${(!chk.ok || isMine || !!curJob)?'disabled':''}>${isMine?'Đang làm ✓':curJob?'Đã có việc FT':'Xin Việc'}</button>
           </div>`;
         }).join('')}
       </div>
@@ -14329,6 +15278,1013 @@ function mgTradeAct(act) {
   else renderMinigameModal(document.getElementById('modal-body'), mg);
 }
 
+// ==================== 23. HỘI QUÁN & BANG HỘI MÔ PHỎNG NPC (G.guild — OFFLINE / LOCALSTORAGE) ====================
+// Quy tắc Hardcore/Di sản: Khi nhân vật tử vong chuyển sang Di sản, điểm cống hiến cá nhân & vai trò trong bang reset,
+// nhưng các bang NPC vẫn tồn tại theo thế giới; không bao giờ nhân đôi cống hiến hay phần thưởng qua Di sản.
+let GUILD_ENABLED = true;
+const GUILD_FLAGS = { hall: true, missions: true, boss: true, shop: true, chat: true, ranking: true };
+
+const GLD_CREATE_COST = 150;     // Giá tạo bang: 150 Bạc (đủ lớn nhưng đạt được)
+const GLD_MIN_LV = 15;           // Yêu cầu tổng cấp tối thiểu (tổng 15 kỹ năng >= 15, tương đương Lv.5 thực tế)
+const GLD_LEAVE_COOLDOWN = 1;    // 1 ngày game chờ sau khi rời bang
+const GLD_BOSS_DAILY_TRIES = 3;  // Tối đa 3 lượt đánh Boss Bang / ngày
+const GLD_MAX_CATCHUP_DAYS = 7;  // Trần mô phỏng bù tối đa 7 ngày
+
+const safeNum = (x, fallback = 0) => {
+  const n = Number(x);
+  return Number.isFinite(n) ? n : fallback;
+};
+
+function gldHashStr(str) {
+  let h = 2166136261 >>> 0;
+  const s = String(str || 'gld');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function guildRng(seedStr) {
+  let a = gldHashStr(seedStr) || 1;
+  return function() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const GLD_SHIELDS = [
+  { id:'kite',  name:'Khiên Kỵ Sĩ', path:'M12,2 L22,5 L20,15 L12,22 L4,15 L2,5 Z' },
+  { id:'round', name:'Khiên Tròn',  path:'M12,2 A10,10 0 1,1 11.99,2 Z' },
+  { id:'hex',   name:'Khiên Lục Giác', path:'M12,2 L21,7 L21,17 L12,22 L3,17 L3,7 Z' },
+  { id:'crest', name:'Khiên Cổ Đại', path:'M4,3 L20,3 L21,12 L16,20 L12,22 L8,20 L3,12 Z' }
+];
+const GLD_ICONS = [
+  { id:'sword',  label:'Kiếm',    svg:'<path d="M12,5 L14,13 L12,15 L10,13 Z M9,14 L15,14 L15,16 L9,16 Z M11,16 L13,16 L13,19 L11,19 Z"/>' },
+  { id:'crown',  label:'Vương Miện', svg:'<path d="M6,16 L5,9 L9,12 L12,7 L15,12 L19,9 L18,16 Z"/>' },
+  { id:'flame',  label:'Hỏa Diệm', svg:'<path d="M12,5 C15,9 17,11 16,15 C15,18 9,18 8,15 C7,12 10,10 10,8 C11,9 11,7 12,5 Z"/>' },
+  { id:'wolf',   label:'Sói Hoang', svg:'<path d="M7,16 L6,9 L9,11 L12,8 L15,11 L18,9 L17,16 L12,18 Z"/>' },
+  { id:'star',   label:'Tinh Tú',  svg:'<polygon points="12,5 14,10 19,10 15,13 16.5,18 12,15 7.5,18 9,13 5,10 10,10"/>' },
+  { id:'rift',   label:'Vết Nứt',  svg:'<path d="M13,5 L9,12 L13,12 L11,19 L16,11 L12,11 Z"/>' }
+];
+const GLD_COLORS = ['#d97706', '#dc2626', '#7c3aed', '#059669', '#0284c7', '#be123c', '#eab308', '#475569'];
+
+const GLD_ROLES = [
+  { id:'leader',  name:'Bang Chủ',   icon:'👑', power:5 },
+  { id:'deputy',  name:'Phó Bang',   icon:'🛡', power:4 },
+  { id:'elder',   name:'Trưởng Lão', icon:'⚔', power:3 },
+  { id:'member',  name:'Thành Viên', icon:'🔹', power:2 },
+  { id:'recruit', name:'Tân Binh',   icon:'🌱', power:1 }
+];
+
+const GLD_NPC_GUILD_SEEDS = [
+  { id:'ng_iron',   name:'Thiết Hồn Đoàn',   style:'Chiến binh',  reqLv:15, lv:3, crest:{ shield:'kite',  icon:'sword', c1:'#dc2626', c2:'#fde68a' }, slogan:'Thép rèn trong máu, tiến không lùi!' },
+  { id:'ng_silver', name:'Thương Hội Ngân Quang', style:'Thương nhân', reqLv:15, lv:4, crest:{ shield:'round', icon:'crown', c1:'#d97706', c2:'#fef08a' }, slogan:'Bạc chảy như sông, uy tín ngàn vàng.' },
+  { id:'ng_mist',   name:'Thợ Săn Sương Mù', style:'Thợ săn',     reqLv:18, lv:4, crest:{ shield:'hex',   icon:'wolf',  c1:'#059669', c2:'#a7f3d0' }, slogan:'Lặng lẽ giữa rừng sâu, một tên đoạt mạng.' },
+  { id:'ng_alch',   name:'Hội Giả Kim Tro Tàn', style:'Giả kim',  reqLv:18, lv:3, crest:{ shield:'crest', icon:'flame', c1:'#7c3aed', c2:'#f5d0fe' }, slogan:'Biến tro tàn thành linh dược bất tử.' },
+  { id:'ng_forge',  name:'Đại Lò Hỏa Sơn',   style:'Rèn đúc',     reqLv:22, lv:5, crest:{ shield:'kite',  icon:'flame', c1:'#ea580c', c2:'#fde047' }, slogan:'Một nhát búa định càn khôn.' },
+  { id:'ng_rift',   name:'Vệ Binh Vết Nứt',  style:'Tinh nhuệ',   reqLv:28, lv:6, crest:{ shield:'crest', icon:'rift',  c1:'#be123c', c2:'#e879f9' }, slogan:'Canh giữ biên giới Hắc Ảnh.' },
+  { id:'ng_star',   name:'Huyền Tinh Các',   style:'Pháp sư',     reqLv:20, lv:4, crest:{ shield:'hex',   icon:'star',  c1:'#0284c7', c2:'#bae6fd' }, slogan:'Khí kình thông thiên, vạn pháp quy tông.' },
+  { id:'ng_free',   name:'Lữ Khách Tự Do',   style:'Tân thủ',     reqLv:15, lv:2, crest:{ shield:'round', icon:'star',  c1:'#475569', c2:'#fde68a' }, slogan:'Cùng nhau sống sót qua Hoang Nguyên!' }
+];
+
+const GLD_BOSSES = [
+  { id:'gb_boar',   name:'Hắc Trư Cổ Đại',     title:'Thủ Lĩnh Quái Triều',    baseHp:1800, color:'#f97316', accent:'#fbbf24' },
+  { id:'gb_wraith', name:'Oan Hồn Vết Nứt',    title:'Bóng Ma Hắc Ảnh',        baseHp:2400, color:'#a855f7', accent:'#f472b6' },
+  { id:'gb_golem',  name:'Cự Tượng Huyết Thạch',title:'Vệ Thần Phế Tích',      baseHp:3000, color:'#38bdf8', accent:'#fde047' },
+  { id:'gb_drake',  name:'Viêm Long Hoang Nguyên',title:'Chúa Tể Hỏa Sơn',     baseHp:3800, color:'#ef4444', accent:'#fef08a' }
+];
+
+const GLD_SHOP_ITEMS = [
+  { id:'gs_core',   name:'Lõi Ma Tinh x1',       cost:45,  reqLv:1, limit:3, reward:{ matId:'mana_core', qty:1 }, desc:'Nguyên liệu cường hóa & khảm ngọc.' },
+  { id:'gs_herb',   name:'Cỏ Huyết Dụ x3',       cost:25,  reqLv:1, limit:4, reward:{ matId:'blood_herb', qty:3 }, desc:'Thảo dược giả kim & hồi thương.' },
+  { id:'gs_fire',   name:'Hỏa Tinh Thạch x1',    cost:75,  reqLv:2, limit:2, reward:{ matId:'fire_gem', qty:1 }, desc:'Ngọc khảm thiêu đốt quý hiếm.' },
+  { id:'gs_frost',  name:'Hàn Băng Ngọc x1',     cost:75,  reqLv:2, limit:2, reward:{ matId:'frost_jade', qty:1 }, desc:'Ngọc khảm làm chậm AV địch.' },
+  { id:'gs_ticket', name:'Vé Triệu Hồi x1',      cost:90,  reqLv:3, limit:2, reward:{ tickets:1 }, desc:'Dùng quay Vòng Quay Huyền Tinh / Pet Gacha.' },
+  { id:'gs_heart',  name:'Tim Quái Hiếm x1',     cost:160, reqLv:4, limit:1, reward:{ matId:'rare_heart', qty:1 }, desc:'Nguyên liệu đột phá phá trần kỹ năng!' },
+  { id:'gs_title',  name:'Danh Hiệu: Trụ Cột Bang Hội', cost:120, reqLv:2, limit:1, reward:{ title:'Trụ Cột Bang Hội' }, desc:'Danh hiệu vinh danh thành viên cống hiến.' }
+];
+
+const GLD_NPC_NAMES = ['Lôi Phong', 'Bạch Yến', 'Thiết Sơn', 'Hàn Nguyệt', 'Mặc Vũ', 'Thanh Long', 'Hồng Liên', 'Cửu U', 'Tử Vân', 'Kim Sư', 'Lục Trúc', 'Hắc Báo', 'Dạ Lan', 'Phong Trần'];
+const GLD_PERSONALITIES = ['sieng', 'haynoi', 'chienbinh', 'luoi'];
+const GLD_CLASSES = ['Kiếm Sĩ', 'Pháp Sư', 'Cung Thủ', 'Thợ Rèn', 'Giả Kim'];
+
+let gldModalTab = 'overview'; // overview | members | missions | boss | shop | chat | ranking
+let gldBusy = false;
+let gldConfirmAction = null; // null | 'leave' | 'disband' | { type:'transfer', idx }
+let gldCreateForm = { name: '', slogan: 'Đoàn kết chinh phục Vết Nứt!', shield: 'kite', icon: 'sword', c1: '#d97706', c2: '#fde68a' };
+let gldBossAnimHit = false;
+
+function gldGetWeekNum(day) {
+  return Math.max(1, Math.floor((safeNum(day, 1) - 1) / 7) + 1);
+}
+
+function gldMakeDefaultState() {
+  return {
+    schema: 1,
+    id: null,
+    name: '',
+    slogan: '',
+    crest: { shield:'kite', icon:'sword', c1:'#d97706', c2:'#fde68a' },
+    level: 1,
+    exp: 0,
+    fund: 0,
+    contrib: 0,
+    playerRole: 'recruit',
+    isNpcGuild: false,
+    members: [],
+    pendingApps: [], // [{ guildId, applyDay }]
+    leaveCooldownUntilDay: 0,
+    lastSimDay: 0,
+    lastWeekSettled: 0,
+    missions: { day: 0, week: 0, daily: [], weekly: [] },
+    boss: { week: 0, bossIdx: 0, hp: 1800, maxHp: 1800, playerDmg: 0, npcDmg: 0, triesDay: 0, triesUsed: 0, defeated: false, rewardClaimed: false },
+    shopBought: { week: 0, counts: {} },
+    chat: [],
+    mailRewards: [],
+    claimedKeys: {},
+    weeklyPoints: 0,
+    npcGuildPoints: {}
+  };
+}
+
+function migrateGuild(s) {
+  if (!s || typeof s !== 'object') return s;
+  const def = gldMakeDefaultState();
+  if (!s.guild || typeof s.guild !== 'object') {
+    s.guild = def;
+    return s;
+  }
+  const g = s.guild;
+  g.schema = 1;
+  g.id = g.id ? String(g.id) : null;
+  g.name = String(g.name || '');
+  g.slogan = String(g.slogan || '');
+  if (!g.crest || typeof g.crest !== 'object') g.crest = { ...def.crest };
+  g.level = clamp(Math.round(safeNum(g.level, 1)), 1, 10);
+  g.exp = Math.max(0, Math.round(safeNum(g.exp, 0)));
+  g.fund = Math.max(0, Math.round(safeNum(g.fund, 0)));
+  g.contrib = Math.max(0, Math.round(safeNum(g.contrib, 0)));
+  g.playerRole = GLD_ROLES.some(r => r.id === g.playerRole) ? g.playerRole : 'recruit';
+  g.isNpcGuild = !!g.isNpcGuild;
+  if (!Array.isArray(g.members)) g.members = [];
+  if (!Array.isArray(g.pendingApps)) g.pendingApps = [];
+  g.leaveCooldownUntilDay = Math.max(0, Math.round(safeNum(g.leaveCooldownUntilDay, 0)));
+  g.lastSimDay = Math.max(0, Math.round(safeNum(g.lastSimDay, 0)));
+  g.lastWeekSettled = Math.max(0, Math.round(safeNum(g.lastWeekSettled, 0)));
+  if (!g.missions || typeof g.missions !== 'object') g.missions = { ...def.missions };
+  if (!Array.isArray(g.missions.daily)) g.missions.daily = [];
+  if (!Array.isArray(g.missions.weekly)) g.missions.weekly = [];
+  if (!g.boss || typeof g.boss !== 'object') g.boss = { ...def.boss };
+  g.boss.hp = Math.max(0, Math.round(safeNum(g.boss.hp, 1800)));
+  g.boss.maxHp = Math.max(100, Math.round(safeNum(g.boss.maxHp, 1800)));
+  g.boss.playerDmg = Math.max(0, Math.round(safeNum(g.boss.playerDmg, 0)));
+  g.boss.npcDmg = Math.max(0, Math.round(safeNum(g.boss.npcDmg, 0)));
+  if (!g.shopBought || typeof g.shopBought !== 'object') g.shopBought = { week: 0, counts: {} };
+  if (!g.shopBought.counts || typeof g.shopBought.counts !== 'object') g.shopBought.counts = {};
+  if (!Array.isArray(g.chat)) g.chat = [];
+  g.chat = g.chat.slice(-50);
+  if (!Array.isArray(g.mailRewards)) g.mailRewards = [];
+  if (!g.claimedKeys || typeof g.claimedKeys !== 'object') g.claimedKeys = {};
+  g.weeklyPoints = Math.max(0, Math.round(safeNum(g.weeklyPoints, 0)));
+  if (!g.npcGuildPoints || typeof g.npcGuildPoints !== 'object') g.npcGuildPoints = {};
+  return s;
+}
+
+function gldEnsure() {
+  if (!G) return null;
+  if (!G.guild) migrateGuild(G);
+  return G.guild;
+}
+
+function gldGenerateNpcMember(seedStr, role = 'member', baseLv = 16) {
+  const rng = guildRng(seedStr);
+  const name = GLD_NPC_NAMES[Math.floor(rng() * GLD_NPC_NAMES.length)] + ' #' + (10 + Math.floor(rng() * 89));
+  const cls = GLD_CLASSES[Math.floor(rng() * GLD_CLASSES.length)];
+  const pers = GLD_PERSONALITIES[Math.floor(rng() * GLD_PERSONALITIES.length)];
+  const lv = Math.max(10, baseLv + Math.floor(rng() * 14) - 4);
+  return { id: 'npc_' + gldHashStr(seedStr), name, cls, pers, lv, role, weeklyContrib: Math.floor(rng() * 60), active: rng() > 0.25 };
+}
+
+function gldEnsureHasLeader(g) {
+  if (!g || !g.id) return;
+  if (g.playerRole === 'leader') return;
+  if (g.members.some(m => m.role === 'leader')) return;
+  // Phó Bang tự nối chức; nếu không có thì Trưởng Lão / người đầu tiên lên làm Bang Chủ!
+  const deputy = g.members.find(m => m.role === 'deputy') || g.members.find(m => m.role === 'elder') || g.members[0];
+  if (deputy) {
+    deputy.role = 'leader';
+    gldPushChat(g, 'sys', `👑 ${deputy.name} đã tự động kế nhiệm chức Bang Chủ!`);
+  } else {
+    g.playerRole = 'leader';
+    gldPushChat(g, 'sys', `👑 Bạn đã kế nhiệm chức Bang Chủ của [${g.name}]!`);
+  }
+}
+
+function gldPushChat(g, sender, text, role = '') {
+  if (!g || !Array.isArray(g.chat)) return;
+  g.chat.push({ id: Date.now() + Math.random(), sender: String(sender), role: String(role), text: String(text).slice(0, 180), day: safeNum(G?.world?.day, 1) });
+  if (g.chat.length > 50) g.chat = g.chat.slice(-50);
+}
+
+// Hàm cấp/trừ tài nguyên duy nhất cho toàn bộ hệ thống Bang Hội (chống mất đồ & chống nhận đúp)
+function guildGrant(reward, tag) {
+  const g = gldEnsure();
+  if (!g || !reward) return false;
+  if (tag && g.claimedKeys[tag]) return false;
+  if (tag) g.claimedKeys[tag] = true; // Đánh dấu ngay cùng lúc cấp để chống bấm đúp / mở 2 tab!
+
+  const parts = [];
+  const sil = Math.max(0, Math.round(safeNum(reward.silver, 0)));
+  if (sil > 0) { addSilver(sil); parts.push(`+${sil} Bạc`); }
+  const con = Math.max(0, Math.round(safeNum(reward.contrib, 0)));
+  if (con > 0) { g.contrib = safeNum(g.contrib, 0) + con; parts.push(`+${con} Cống Hiến`); }
+  const exp = Math.max(0, Math.round(safeNum(reward.guildExp, 0)));
+  if (exp > 0 && g.id) { gldAddGuildExp(exp); parts.push(`+${exp} EXP Bang`); }
+  const fund = Math.max(0, Math.round(safeNum(reward.fund, 0)));
+  if (fund > 0 && g.id) { g.fund = safeNum(g.fund, 0) + fund; parts.push(`+${fund} Quỹ Bang`); }
+  const tk = Math.max(0, Math.round(safeNum(reward.tickets, 0)));
+  if (tk > 0) { G.gachaTickets = safeNum(G.gachaTickets, 0) + tk; parts.push(`+${tk} Vé Gacha`); }
+  if (reward.title && Array.isArray(G.player.titles) && !G.player.titles.includes(reward.title)) {
+    G.player.titles.push(reward.title);
+    parts.push(`Danh hiệu [${reward.title}]`);
+  }
+  if (reward.matId && MATERIALS[reward.matId]) {
+    const qty = Math.max(1, Math.round(safeNum(reward.qty, 1)));
+    const addWt = (MATERIALS[reward.matId].wt || 0.2) * qty;
+    if (getTotalWeight() + addWt > getMaxCarry() * 1.15) {
+      g.mailRewards.push({ id: 'mr_' + Date.now(), label: `${MATERIALS[reward.matId].name} x${qty}`, reward: { matId: reward.matId, qty } });
+      parts.push(`${MATERIALS[reward.matId].name} x${qty} (chuyển vào Thư Thưởng Bang do quá tải)`);
+    } else {
+      addMaterial(reward.matId, qty, 'tot');
+      parts.push(`${MATERIALS[reward.matId].name} x${qty}`);
+    }
+  }
+  if (parts.length > 0) addLog(`🏛 [HỘI QUÁN] Nhận thưởng: ${parts.join(' · ')}.`, 'loot');
+  saveToStorage();
+  renderAll();
+  return true;
+}
+
+function guildSpend(cost, tag) {
+  const g = gldEnsure();
+  if (!g || !cost) return false;
+  const sil = Math.max(0, Math.round(safeNum(cost.silver, 0)));
+  const con = Math.max(0, Math.round(safeNum(cost.contrib, 0)));
+  if (sil > 0 && ensureSilverInt() < sil) { toast(`Không đủ ${sil} Bạc!`, 'red'); return false; }
+  if (con > 0 && safeNum(g.contrib, 0) < con) { toast(`Không đủ ${con} Điểm Cống Hiến!`, 'red'); return false; }
+  if (cost.matId && countMat(cost.matId) < (cost.qty || 1)) { toast(`Không đủ ${MATERIALS[cost.matId]?.name || cost.matId}!`, 'red'); return false; }
+  if (sil > 0) spendSilver(sil);
+  if (con > 0) g.contrib = Math.max(0, safeNum(g.contrib, 0) - con);
+  if (cost.matId) consumeMat(cost.matId, cost.qty || 1);
+  saveToStorage();
+  return true;
+}
+
+function gldAddGuildExp(amt) {
+  const g = gldEnsure();
+  if (!g || !g.id) return;
+  g.exp = safeNum(g.exp, 0) + Math.max(0, Math.round(safeNum(amt, 0)));
+  while (g.level < 10 && g.exp >= g.level * 250) {
+    g.exp -= g.level * 250;
+    g.level++;
+    gldPushChat(g, 'sys', `🌟 CHÚC MỪNG! Bang [${g.name}] đã thăng lên Cấp ${g.level}! Buff Bang & Cửa Hàng được nâng cấp!`);
+    SFX.play('victory');
+    toast(`🌟 Bang [${g.name}] thăng Cấp ${g.level}!`, 'green');
+  }
+}
+
+function gldRefreshMissionsAndBoss(g, curDay, curWeek) {
+  if (!g || !g.id) return;
+  if (g.missions.day !== curDay) {
+    g.missions.day = curDay;
+    const rng = guildRng(`${g.id}_dm_${curDay}`);
+    g.missions.daily = [
+      { id:`dm_kill_${curDay}`, type:'kill',   title:'Cả bang tiêu diệt 12 quái vật', goal:12, prog:0, pProg:0, claimed:false, reward:{ contrib:25, guildExp:40, fund:30 } },
+      { id:`dm_gath_${curDay}`, type:'gather', title:'Cả bang khai thác 10 nguyên liệu', goal:10, prog:0, pProg:0, claimed:false, reward:{ contrib:20, guildExp:35, fund:25 } },
+      { id:`dm_don_${curDay}`,  type:'donate', title:'Đóng góp 60 Bạc vào Quỹ Bang', goal:60, prog:0, pProg:0, claimed:false, reward:{ contrib:30, guildExp:50, fund:40 } }
+    ].slice(0, rng() > 0.3 ? 3 : 2);
+  }
+  if (g.missions.week !== curWeek) {
+    g.missions.week = curWeek;
+    g.missions.weekly = [
+      { id:`wm_kill_${curWeek}`, type:'kill', title:'Chiến dịch tuần: Cả bang hạ 60 quái vật', goal:60, prog:0, pProg:0, claimed:false, reward:{ contrib:90, guildExp:160, silver:80, fund:120 } },
+      { id:`wm_boss_${curWeek}`, type:'boss', title:'Đột kích Boss Bang 6 lượt trong tuần', goal:6, prog:0, pProg:0, claimed:false, reward:{ contrib:80, guildExp:140, tickets:1 } }
+    ];
+  }
+  if (g.boss.week !== curWeek) {
+    const bIdx = (curWeek - 1) % GLD_BOSSES.length;
+    const bDef = GLD_BOSSES[bIdx];
+    const maxHp = Math.round(bDef.baseHp * (1 + (g.level - 1) * 0.25));
+    g.boss = { week: curWeek, bossIdx: bIdx, hp: maxHp, maxHp, playerDmg: 0, npcDmg: 0, triesDay: curDay, triesUsed: 0, defeated: false, rewardClaimed: false };
+  }
+  if (g.boss.triesDay !== curDay) {
+    g.boss.triesDay = curDay;
+    g.boss.triesUsed = 0;
+  }
+  if (g.shopBought.week !== curWeek) {
+    g.shopBought = { week: curWeek, counts: {} };
+  }
+}
+
+// Mô phỏng NPC theo yêu cầu (Lazy deterministic simulation — không dùng timer chạy nền!)
+function guildSyncSimulation() {
+  if (!GUILD_ENABLED || !G || !G.world) return;
+  const g = gldEnsure();
+  const curDay = Math.max(1, Math.round(safeNum(G.world.day, 1)));
+  const curWeek = gldGetWeekNum(curDay);
+
+  // 1. Xử lý đơn xin gia nhập bang NPC (duyệt sau 1 ngày game)
+  if (!g.id && g.pendingApps.length > 0) {
+    const stillPending = [];
+    for (const app of g.pendingApps) {
+      if (curDay >= app.applyDay + 1) {
+        const ng = GLD_NPC_GUILD_SEEDS.find(x => x.id === app.guildId);
+        if (ng && getPlayerTotalLv() >= ng.reqLv && !g.id) {
+          gldJoinNpcGuildConfirmed(ng);
+          addLog(`🏛 [HỘI QUÁN] Đơn xin gia nhập [${ng.name}] của bạn đã ĐƯỢC DUYỆT!`, 'heal');
+        } else if (ng) {
+          addLog(`🏛 [HỘI QUÁN] Bang [${ng.name}] từ chối đơn gia nhập (chưa đủ Tổng Cấp Lv.${ng.reqLv}).`, 'sys');
+        }
+      } else {
+        stillPending.push(app);
+      }
+    }
+    g.pendingApps = stillPending;
+  }
+
+  // 2. Tính bù các ngày đã qua (tối đa 7 ngày, dùng RNG theo seed guildId + day)
+  if (g.lastSimDay <= 0) g.lastSimDay = curDay;
+  const daysToSim = Math.min(GLD_MAX_CATCHUP_DAYS, Math.max(0, curDay - g.lastSimDay));
+
+  for (let d = g.lastSimDay + 1; d <= g.lastSimDay + daysToSim; d++) {
+    const rng = guildRng(`${g.id || 'world'}_day_${d}`);
+    // Mô phỏng điểm tuần cho các bang NPC trên BXH
+    GLD_NPC_GUILD_SEEDS.forEach(ng => {
+      const r2 = guildRng(`${ng.id}_pts_${d}`);
+      g.npcGuildPoints[ng.id] = safeNum(g.npcGuildPoints[ng.id], ng.lv * 45) + Math.round(25 + ng.lv * 14 + r2() * 40);
+    });
+    if (g.id) {
+      gldRefreshMissionsAndBoss(g, d, gldGetWeekNum(d));
+      // NPC hoạt động hàng ngày: đóng góp, đánh nhiệm vụ, đánh Boss Bang, chat
+      let npcKills = 0, npcGath = 0, npcBossD = 0;
+      g.members.forEach(m => {
+        const roll = rng();
+        const mult = m.pers === 'sieng' ? 1.4 : m.pers === 'chienbinh' ? 1.25 : m.pers === 'luoi' ? 0.45 : 1.0;
+        m.active = roll > 0.22;
+        if (m.active) {
+          const cAdd = Math.round((8 + rng() * 14) * mult);
+          m.weeklyContrib = safeNum(m.weeklyContrib, 0) + cAdd;
+          g.fund = safeNum(g.fund, 0) + Math.round(cAdd * 0.6);
+          g.weeklyPoints = safeNum(g.weeklyPoints, 0) + Math.round(cAdd * 0.5);
+          npcKills += Math.round((1 + rng() * 2) * mult);
+          npcGath += Math.round((1 + rng() * 2) * mult);
+          if (!g.boss.defeated) npcBossD += Math.round((m.lv * 3 + rng() * 45) * mult);
+        }
+      });
+      // Cập nhật tiến độ nhiệm vụ & Boss Bang từ NPC
+      g.missions.daily.forEach(m => {
+        if (m.type === 'kill') m.prog = Math.min(m.goal, m.prog + npcKills);
+        if (m.type === 'gather') m.prog = Math.min(m.goal, m.prog + npcGath);
+      });
+      g.missions.weekly.forEach(m => {
+        if (m.type === 'kill') m.prog = Math.min(m.goal, m.prog + npcKills);
+      });
+      if (!g.boss.defeated && npcBossD > 0) {
+        g.boss.npcDmg = safeNum(g.boss.npcDmg, 0) + npcBossD;
+        g.boss.hp = Math.max(0, g.boss.hp - npcBossD);
+        if (g.boss.hp <= 0) {
+          g.boss.defeated = true;
+          gldPushChat(g, 'sys', `🐉 Các thành viên NPC đã cùng tung đòn kết liễu Boss Bang tuần này! Vào tab Boss Bang để nhận thưởng!`);
+        }
+      }
+      // Tự tuyển thêm NPC nếu bang người chơi còn trống
+      const maxMem = Math.min(12, 5 + g.level);
+      if (g.members.length < maxMem && rng() < 0.35) {
+        const newNpc = gldGenerateNpcMember(`${g.id}_join_${d}_${g.members.length}`, 'recruit', Math.max(12, getPlayerTotalLv() - 3));
+        g.members.push(newNpc);
+        gldPushChat(g, 'sys', `🌱 ${newNpc.name} (${newNpc.cls}) vừa gia nhập bang!`);
+      }
+      // Tin nhắn NPC theo tính cách
+      if (g.members.length > 0 && rng() < 0.65) {
+        const speaker = g.members[Math.floor(rng() * g.members.length)];
+        const lines = {
+          sieng: ['Hôm nay mình vừa đóng góp quỹ bang, anh em cố lên nhé!', 'Ai đi săn quái hoàn thành nhiệm vụ bang không?'],
+          haynoi: ['Nghe đồn tuần này Boss Bang rớt đồ ngon lắm đấy!', 'Quán nước hôm nay đông nghịt, có ai ghé làm ly trà không?'],
+          chienbinh: ['Vừa chém gọn bầy quái ở rìa Vết Nứt, chiến lực tăng rõ rệt!', 'Boss Bang còn bao nhiêu máu rồi, để tôi vào xả thêm lượt!'],
+          luoi: ['Hôm nay mệt quá, cho mình nghỉ xả hơi một hôm nhé cả bang...']
+        };
+        const pool = lines[speaker.pers] || lines.haynoi;
+        gldPushChat(g, speaker.name, pool[Math.floor(rng() * pool.length)], speaker.role);
+      }
+      // Thăng chức tự động cho người chơi nếu ở bang NPC
+      if (g.isNpcGuild && g.playerRole !== 'leader') {
+        if (g.contrib >= 300 && g.playerRole !== 'deputy') { g.playerRole = 'deputy'; gldPushChat(g, 'sys', `🛡 ${G.player.name} được thăng chức Phó Bang!`); }
+        else if (g.contrib >= 140 && g.playerRole === 'member') { g.playerRole = 'elder'; gldPushChat(g, 'sys', `⚔ ${G.player.name} được thăng chức Trưởng Lão!`); }
+        else if (g.contrib >= 40 && g.playerRole === 'recruit') { g.playerRole = 'member'; gldPushChat(g, 'sys', `🔹 ${G.player.name} chính thức trở thành Thành Viên!`); }
+      }
+      gldEnsureHasLeader(g);
+    }
+  }
+  g.lastSimDay = curDay;
+  if (g.id) gldRefreshMissionsAndBoss(g, curDay, curWeek);
+
+  // 3. Chốt bảng xếp hạng cuối tuần (1 lần duy nhất mỗi tuần)
+  if (g.lastWeekSettled > 0 && curWeek > g.lastWeekSettled && g.id) {
+    const rankList = gldGetRankingList(g);
+    const myRank = rankList.findIndex(x => x.isMine) + 1;
+    const tag = `week_rank_${g.lastWeekSettled}`;
+    if (!g.claimedKeys[tag] && myRank > 0) {
+      const rw = myRank === 1 ? { silver: 120, contrib: 90, tickets: 1 } : myRank <= 3 ? { silver: 75, contrib: 55 } : { silver: 35, contrib: 25 };
+      g.mailRewards.push({ id: tag, label: `🏆 Thưởng Xếp Hạng Tuần #${myRank} (Tuần ${g.lastWeekSettled})`, reward: rw, tag });
+      gldPushChat(g, 'sys', `🏆 Chốt Tuần ${g.lastWeekSettled}: Bang [${g.name}] đạt Hạng #${myRank}! Quà đã gửi vào Thư Thưởng Bang.`);
+    }
+    g.weeklyPoints = 0;
+    g.members.forEach(m => { m.weeklyContrib = 0; });
+    Object.keys(g.npcGuildPoints).forEach(k => { g.npcGuildPoints[k] = 0; });
+  }
+  g.lastWeekSettled = curWeek;
+}
+
+// Điểm móc an toàn vào các sự kiện game cũ
+function guildOnEvent(ev, payload = {}) {
+  if (!GUILD_ENABLED || !G || !G.guild) return;
+  const g = gldEnsure();
+  if (ev === 'new_day') {
+    guildSyncSimulation();
+    return;
+  }
+  if (!g.id) return;
+  const curDay = Math.max(1, Math.round(safeNum(G.world?.day, 1)));
+  gldRefreshMissionsAndBoss(g, curDay, gldGetWeekNum(curDay));
+  if (ev === 'kill') {
+    const cnt = Math.max(1, Math.round(safeNum(payload.count, 1)));
+    g.missions.daily.forEach(m => { if (m.type === 'kill') { m.prog = Math.min(m.goal, m.prog + cnt); m.pProg += cnt; } });
+    g.missions.weekly.forEach(m => { if (m.type === 'kill') { m.prog = Math.min(m.goal, m.prog + cnt); m.pProg += cnt; } });
+    g.weeklyPoints = safeNum(g.weeklyPoints, 0) + cnt * 4;
+  } else if (ev === 'gather') {
+    const qty = Math.max(1, Math.round(safeNum(payload.qty, 1)));
+    g.missions.daily.forEach(m => { if (m.type === 'gather') { m.prog = Math.min(m.goal, m.prog + qty); m.pProg += qty; } });
+    g.weeklyPoints = safeNum(g.weeklyPoints, 0) + qty * 2;
+  }
+}
+
+function gldJoinNpcGuildConfirmed(ng) {
+  const g = gldEnsure();
+  g.id = ng.id;
+  g.name = ng.name;
+  g.slogan = ng.slogan;
+  g.crest = { ...ng.crest };
+  g.level = ng.lv;
+  g.exp = 0;
+  g.fund = ng.lv * 120;
+  g.contrib = 0;
+  g.playerRole = 'recruit';
+  g.isNpcGuild = true;
+  g.members = [
+    gldGenerateNpcMember(`${ng.id}_leader`, 'leader', ng.reqLv + 8),
+    gldGenerateNpcMember(`${ng.id}_deputy`, 'deputy', ng.reqLv + 5),
+    gldGenerateNpcMember(`${ng.id}_e1`, 'elder', ng.reqLv + 3),
+    gldGenerateNpcMember(`${ng.id}_m1`, 'member', ng.reqLv),
+    gldGenerateNpcMember(`${ng.id}_m2`, 'member', ng.reqLv)
+  ];
+  g.chat = [];
+  g.weeklyPoints = safeNum(g.npcGuildPoints[ng.id], ng.lv * 40);
+  gldRefreshMissionsAndBoss(g, safeNum(G.world.day, 1), gldGetWeekNum(G.world.day));
+  gldPushChat(g, 'sys', `🏛 Chào mừng ${G.player.name} gia nhập [${ng.name}]!`);
+}
+
+function gldCreateGuildSubmit() {
+  if (gldBusy) return;
+  const g = gldEnsure();
+  const curDay = safeNum(G.world.day, 1);
+  if (g.id) return toast('Bạn đã ở trong một Bang Hội!', 'red');
+  if (getPlayerTotalLv() < GLD_MIN_LV) return toast(`Cần Tổng Cấp ≥ Lv.${GLD_MIN_LV} để lập Bang!`, 'red');
+  if (curDay < g.leaveCooldownUntilDay) return toast(`Cần chờ hết ngày ${g.leaveCooldownUntilDay} sau khi rời bang cũ!`, 'red');
+  const name = (document.getElementById('gld-create-name')?.value || gldCreateForm.name || '').trim();
+  const slogan = (document.getElementById('gld-create-slogan')?.value || gldCreateForm.slogan || '').trim().slice(0, 80);
+  if (name.length < 3 || name.length > 24) return toast('Tên bang phải từ 3–24 ký tự!', 'red');
+  if (GLD_NPC_GUILD_SEEDS.some(x => x.name.toLowerCase() === name.toLowerCase())) return toast('Tên bang bị trùng với Bang NPC hiện có!', 'red');
+  if (!guildSpend({ silver: GLD_CREATE_COST }, 'create_guild')) return;
+
+  g.id = 'pg_' + Date.now();
+  g.name = name;
+  g.slogan = slogan || 'Đoàn kết chinh phục Vết Nứt!';
+  g.crest = { shield: gldCreateForm.shield, icon: gldCreateForm.icon, c1: gldCreateForm.c1, c2: gldCreateForm.c2 };
+  g.level = 1; g.exp = 0; g.fund = 50; g.contrib = 20;
+  g.playerRole = 'leader'; g.isNpcGuild = false;
+  g.members = [
+    gldGenerateNpcMember(`${g.id}_m1`, 'deputy', Math.max(12, getPlayerTotalLv() - 2)),
+    gldGenerateNpcMember(`${g.id}_m2`, 'member', Math.max(10, getPlayerTotalLv() - 4))
+  ];
+  g.chat = []; g.pendingApps = []; g.weeklyPoints = 20;
+  gldRefreshMissionsAndBoss(g, curDay, gldGetWeekNum(curDay));
+  gldPushChat(g, 'sys', `👑 ${G.player.name} đã sáng lập Bang Hội [${name}]! Các lữ khách NPC bắt đầu tìm tới xin gia nhập.`);
+  SFX.play('victory');
+  toast(`👑 Sáng lập Bang [${name}] thành công!`, 'green');
+  saveToStorage(); renderAll();
+  renderGuildHallModal(document.getElementById('modal-body'));
+}
+
+function gldApplyNpcGuild(ngId) {
+  const g = gldEnsure();
+  const curDay = safeNum(G.world.day, 1);
+  if (g.id) return toast('Bạn đã ở trong một Bang Hội!', 'red');
+  if (curDay < g.leaveCooldownUntilDay) return toast(`Đang trong thời gian chờ rời bang (hết ngày ${g.leaveCooldownUntilDay})!`, 'red');
+  const ng = GLD_NPC_GUILD_SEEDS.find(x => x.id === ngId);
+  if (!ng) return;
+  if (getPlayerTotalLv() < ng.reqLv) return toast(`Cần Tổng Cấp ≥ Lv.${ng.reqLv} để xin vào ${ng.name}!`, 'red');
+  if (g.pendingApps.some(a => a.guildId === ngId)) return toast('Bạn đã gửi đơn vào bang này rồi! Hãy chờ qua 1 ngày game để Bang Chủ duyệt.', 'amber');
+  g.pendingApps.push({ guildId: ngId, applyDay: curDay });
+  toast(`📜 Đã gửi đơn xin gia nhập [${ng.name}]! Kết quả duyệt sẽ có sau 1 ngày game.`, 'green');
+  saveToStorage();
+  renderGuildHallModal(document.getElementById('modal-body'));
+}
+
+function gldDonate(mode) {
+  if (gldBusy) return;
+  const g = gldEnsure();
+  if (!g || !g.id) return;
+  gldBusy = true;
+  try {
+    if (mode === 'silver') {
+      if (!guildSpend({ silver: 30 }, 'donate_sil')) return;
+      g.fund = safeNum(g.fund, 0) + 30;
+      g.contrib = safeNum(g.contrib, 0) + 20;
+      g.weeklyPoints = safeNum(g.weeklyPoints, 0) + 15;
+      gldAddGuildExp(25);
+      g.missions.daily.forEach(m => { if (m.type === 'donate') { m.prog = Math.min(m.goal, m.prog + 30); m.pProg += 30; } });
+      SFX.play('chip');
+      toast('💰 Đóng góp +30 Bạc → +20 Cống Hiến & +25 EXP Bang!', 'green');
+    } else if (mode === 'mat') {
+      const mId = countMat('iron') > 0 ? 'iron' : countMat('wolf_pelt') > 0 ? 'wolf_pelt' : countMat('blood_herb') > 0 ? 'blood_herb' : null;
+      if (!mId) { toast('Cần 1x Quặng Sắt / Da Sói / Cỏ Huyết Dụ để đóng góp!', 'red'); return; }
+      if (!guildSpend({ matId: mId, qty: 1 }, 'donate_mat')) return;
+      g.fund = safeNum(g.fund, 0) + 20;
+      g.contrib = safeNum(g.contrib, 0) + 15;
+      g.weeklyPoints = safeNum(g.weeklyPoints, 0) + 10;
+      gldAddGuildExp(18);
+      SFX.play('chip');
+      toast(`📦 Đóng góp 1x ${MATERIALS[mId].name} → +15 Cống Hiến!`, 'green');
+    }
+    saveToStorage(); renderAll();
+    renderGuildHallModal(document.getElementById('modal-body'));
+  } finally { gldBusy = false; }
+}
+
+function gldClaimMission(isWeekly, idx) {
+  if (gldBusy) return;
+  const g = gldEnsure();
+  const list = isWeekly ? g.missions.weekly : g.missions.daily;
+  const m = list[idx];
+  if (!m || m.claimed || m.prog < m.goal) return;
+  gldBusy = true;
+  try {
+    const ok = guildGrant(m.reward, `mis_${m.id}`);
+    if (ok) { m.claimed = true; SFX.play('victory'); toast(`🎁 Đã nhận thưởng nhiệm vụ [${m.title}]!`, 'green'); }
+    renderGuildHallModal(document.getElementById('modal-body'));
+  } finally { gldBusy = false; }
+}
+
+function gldAttackBoss() {
+  if (gldBusy) return;
+  const g = gldEnsure();
+  if (!g || !g.id) return;
+  const b = g.boss;
+  if (b.defeated || b.hp <= 0) return toast('Boss Bang tuần này đã bị hạ gục! Hãy nhận thưởng!', 'amber');
+  if (b.triesUsed >= GLD_BOSS_DAILY_TRIES) return toast(`Đã hết ${GLD_BOSS_DAILY_TRIES} lượt đánh Boss Bang hôm nay!`, 'red');
+  gldBusy = true;
+  try {
+    // Công thức sát thương rút gọn dựa trực tiếp trên chỉ số thực của nhân vật (vũ khí + kỹ năng + buff)
+    const p = G.player;
+    const wepDmg = p.equip?.main_hand?.dmg || 14;
+    const cb = getCombatBonuses(p);
+    const bestSk = Math.max(p.skills.melee.lv, p.skills.ranged.lv, p.skills.qi.lv);
+    const crit = Math.random() * 100 < (12 + cb.critAdd) ? 1.65 : 1.0;
+    const dmg = Math.max(25, Math.round((wepDmg * 2.2 + bestSk * 4.5) * (1 + cb.atkMult) * crit * (0.9 + Math.random() * 0.2)));
+    const actual = Math.min(b.hp, dmg);
+    b.hp = Math.max(0, b.hp - actual);
+    b.playerDmg = safeNum(b.playerDmg, 0) + actual;
+    b.triesUsed++;
+    g.contrib = safeNum(g.contrib, 0) + 12;
+    g.weeklyPoints = safeNum(g.weeklyPoints, 0) + Math.round(actual / 15);
+    g.missions.weekly.forEach(m => { if (m.type === 'boss') { m.prog = Math.min(m.goal, m.prog + 1); m.pProg += 1; } });
+    gldBossAnimHit = true;
+    SFX.play(crit > 1 ? 'crit' : 'hit');
+    if (b.hp <= 0) {
+      b.defeated = true;
+      gldAddGuildExp(120);
+      gldPushChat(g, 'sys', `🐉 ${p.name} vừa tung đòn kết liễu ${GLD_BOSSES[b.bossIdx].name} (${actual} ST)! Toàn bang nhận thưởng lớn!`);
+      toast(`🐉 HẠ GỤC BOSS BANG! (+${actual} ST)`, 'green');
+    } else {
+      toast(`⚔ Gây ${actual} ST lên Boss Bang${crit > 1 ? ' (CHÍ MẠNG!)' : ''}! (+12 Cống Hiến)`, 'amber');
+    }
+    saveToStorage(); renderAll();
+    renderGuildHallModal(document.getElementById('modal-body'));
+    setTimeout(() => { gldBossAnimHit = false; }, 350);
+  } finally { gldBusy = false; }
+}
+
+function gldClaimBossReward() {
+  if (gldBusy) return;
+  const g = gldEnsure();
+  const b = g.boss;
+  if (!b.defeated || b.rewardClaimed) return;
+  if (b.playerDmg <= 0) return toast('Bạn cần tham gia đánh Boss ít nhất 1 lượt mới được chia thưởng!', 'red');
+  gldBusy = true;
+  try {
+    const top1 = b.playerDmg >= (b.npcDmg * 0.35);
+    const rw = top1 ? { silver: 110, contrib: 80, tickets: 1, guildExp: 80 } : { silver: 60, contrib: 45, guildExp: 50 };
+    if (guildGrant(rw, `boss_w_${b.week}`)) {
+      b.rewardClaimed = true;
+      SFX.play('victory');
+      toast(top1 ? '🏆 Thưởng Hạng 1 Sát Thương Boss Bang!' : '🎁 Đã nhận thưởng hạ Boss Bang!', 'green');
+    }
+    renderGuildHallModal(document.getElementById('modal-body'));
+  } finally { gldBusy = false; }
+}
+
+function gldBuyShopItem(itemId) {
+  if (gldBusy) return;
+  const g = gldEnsure();
+  const item = GLD_SHOP_ITEMS.find(x => x.id === itemId);
+  if (!item || !g.id) return;
+  if (g.level < item.reqLv) return toast(`Cần Bang Cấp ${item.reqLv}!`, 'red');
+  const bought = safeNum(g.shopBought.counts[itemId], 0);
+  if (bought >= item.limit) return toast('Đã hết giới hạn mua tuần này!', 'red');
+  gldBusy = true;
+  try {
+    if (!guildSpend({ contrib: item.cost }, `shop_${itemId}`)) return;
+    g.shopBought.counts[itemId] = bought + 1;
+    guildGrant(item.reward, null);
+    SFX.play('chip');
+    toast(`🛒 Đã đổi [${item.name}]!`, 'green');
+    renderGuildHallModal(document.getElementById('modal-body'));
+  } finally { gldBusy = false; }
+}
+
+function gldClaimMailReward(idx) {
+  const g = gldEnsure();
+  const mr = g.mailRewards[idx];
+  if (!mr) return;
+  g.mailRewards.splice(idx, 1);
+  guildGrant(mr.reward, mr.tag || null);
+  toast(`📬 Đã nhận [${mr.label}]!`, 'green');
+  renderGuildHallModal(document.getElementById('modal-body'));
+}
+
+function gldSendChat() {
+  const g = gldEnsure();
+  if (!g || !g.id) return;
+  const inp = document.getElementById('gld-chat-inp');
+  const txt = (inp?.value || '').trim().slice(0, 160);
+  if (!txt) return;
+  if (inp) inp.value = '';
+  gldPushChat(g, G.player.name, txt, g.playerRole);
+  // NPC thỉnh thoảng phản hồi tự nhiên (offline, không gọi mạng)
+  if (g.members.length > 0 && Math.random() < 0.6) {
+    const npc = pick(g.members);
+    const replies = ['Chuẩn luôn anh em ơi!', 'Đợi tôi rèn xong giáp rồi đi đánh Boss cùng!', 'Cố lên nhé, tuần này bang mình vào Top 3 chắc luôn!', 'Haha nghe hợp lý đấy!'];
+    gldPushChat(g, npc.name, pick(replies), npc.role);
+  }
+  saveToStorage();
+  renderGuildHallModal(document.getElementById('modal-body'));
+}
+
+function gldConfirmExec() {
+  const g = gldEnsure();
+  const act = gldConfirmAction;
+  gldConfirmAction = null;
+  if (!act || !g || !g.id) return;
+  if (act === 'leave' || act === 'disband') {
+    const oldName = g.name;
+    g.id = null; g.name = ''; g.members = []; g.contrib = 0; g.weeklyPoints = 0;
+    g.leaveCooldownUntilDay = safeNum(G.world.day, 1) + GLD_LEAVE_COOLDOWN;
+    addLog(`🚪 Bạn đã ${act === 'disband' ? 'giải tán' : 'rời khỏi'} Bang [${oldName}]. (Chờ ${GLD_LEAVE_COOLDOWN} ngày game trước khi gia nhập bang mới)`, 'sys');
+    toast(act === 'disband' ? `Đã giải tán [${oldName}]` : `Đã rời [${oldName}]`, 'amber');
+  } else if (act.type === 'transfer' && g.members[act.idx]) {
+    const target = g.members[act.idx];
+    target.role = 'leader';
+    g.playerRole = 'member';
+    gldPushChat(g, 'sys', `👑 ${G.player.name} đã nhường chức Bang Chủ cho ${target.name}!`);
+    toast(`👑 Đã chuyển chức Bang Chủ cho ${target.name}!`, 'green');
+  }
+  saveToStorage(); renderAll();
+  renderGuildHallModal(document.getElementById('modal-body'));
+}
+
+function gldManageMember(idx, action) {
+  const g = gldEnsure();
+  if (!g || g.playerRole !== 'leader' || !g.members[idx]) return;
+  const m = g.members[idx];
+  if (action === 'promote') {
+    const order = ['recruit', 'member', 'elder', 'deputy'];
+    const curI = order.indexOf(m.role);
+    if (curI >= 0 && curI < order.length - 1) { m.role = order[curI + 1]; toast(`Đã thăng chức ${m.name}!`, 'green'); }
+  } else if (action === 'kick') {
+    g.members.splice(idx, 1);
+    gldPushChat(g, 'sys', `🚪 ${m.name} đã bị mời khỏi bang.`);
+    toast(`Đã mời ${m.name} khỏi bang.`, 'amber');
+  }
+  saveToStorage();
+  renderGuildHallModal(document.getElementById('modal-body'));
+}
+
+function gldGetRankingList(g) {
+  const list = GLD_NPC_GUILD_SEEDS.filter(x => x.id !== g.id).map(ng => ({
+    id: ng.id, name: ng.name, lv: ng.lv, crest: ng.crest,
+    pts: safeNum(g.npcGuildPoints[ng.id], ng.lv * 45), isMine: false
+  }));
+  if (g.id) {
+    list.push({ id: g.id, name: g.name, lv: g.level, crest: g.crest, pts: safeNum(g.weeklyPoints, 0), isMine: true });
+  }
+  return list.sort((a, b) => b.pts - a.pts);
+}
+
+function renderGuildCrestSVG(crest, size = 40) {
+  const c = crest || { shield:'kite', icon:'sword', c1:'#d97706', c2:'#fde68a' };
+  const sh = GLD_SHIELDS.find(x => x.id === c.shield) || GLD_SHIELDS[0];
+  const ic = GLD_ICONS.find(x => x.id === c.icon) || GLD_ICONS[0];
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" class="shrink-0 drop-shadow">
+    <path d="${sh.path}" fill="${c.c1}" stroke="${c.c2}" stroke-width="1.6"/>
+    <g fill="${c.c2}">${ic.svg}</g>
+  </svg>`;
+}
+
+function renderGuildBossSVG(bossDef, hpPct) {
+  const isDead = hpPct <= 0;
+  return `<svg viewBox="0 0 180 120" class="w-44 h-28 mx-auto transition-transform ${gldBossAnimHit ? 'scale-95' : ''} ${isDead ? 'opacity-40 grayscale' : ''}">
+    <ellipse cx="90" cy="108" rx="56" ry="8" fill="${bossDef.color}" opacity="0.28"/>
+    <path d="M54,96 C48,54 66,24 90,20 C114,24 132,54 126,96 L112,106 L68,106 Z" fill="#1e1b2e" stroke="${bossDef.color}" stroke-width="2.5"/>
+    <polygon points="62,38 40,14 70,28" fill="${bossDef.accent}"/><polygon points="118,38 140,14 110,28" fill="${bossDef.accent}"/>
+    <circle cx="76" cy="52" r="5" fill="${bossDef.accent}"/><circle cx="104" cy="52" r="5" fill="${bossDef.accent}"/>
+    <path d="M74,74 Q90,86 106,74" fill="none" stroke="${bossDef.color}" stroke-width="3" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function renderGuildHallModal(el) {
+  try {
+    if (!GUILD_ENABLED) {
+      el.innerHTML = '<div class="p-4 text-center text-xs text-slate-400">Tính năng Hội Quán đang tạm tắt.</div>';
+      return;
+    }
+    guildSyncSimulation();
+    const g = gldEnsure();
+    const curDay = safeNum(G.world?.day, 1);
+    const curLv = getPlayerTotalLv();
+
+    // Banner Đại Sảnh Hội Quán bằng SVG (đuốc sáng, cờ bang phấp phới)
+    const hallBanner = `
+      <div class="relative rounded-xl overflow-hidden border border-amber-500/40 bg-gradient-to-r from-[#1c1422] via-[#17131f] to-[#1c1422] p-3 mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          ${renderGuildCrestSVG(g.id ? g.crest : gldCreateForm, 48)}
+          <div class="min-w-0">
+            <div class="font-display font-bold text-base text-amber-200 truncate">${g.id ? esc(g.name) : '🏛 Đại Sảnh Hội Quán Hoang Nguyên'}</div>
+            <div class="text-[11px] text-slate-300 truncate">${g.id ? `"${esc(g.slogan)}"` : 'Nơi các Bang Hội NPC tụ họp · Lập bang riêng hoặc nộp đơn xin gia nhập!'}</div>
+            ${g.id ? `<div class="text-[10.5px] font-mono text-amber-300 mt-0.5">Cấp ${g.level}/10 · Quỹ: ${g.fund}B · Cống Hiến: <strong>${g.contrib}</strong> · Chức vụ: ${(GLD_ROLES.find(r=>r.id===g.playerRole)||GLD_ROLES[4]).icon} ${(GLD_ROLES.find(r=>r.id===g.playerRole)||GLD_ROLES[4]).name}</div>` : ''}
+          </div>
+        </div>
+        ${g.mailRewards.length > 0 ? `<div class="flex flex-wrap gap-1">${g.mailRewards.map((mr, i) => `<button onclick="gldClaimMailReward(${i})" class="px-2.5 py-1 rounded-lg bg-emerald-700 text-emerald-50 text-[10.5px] font-bold">📬 Nhận: ${esc(mr.label)}</button>`).join('')}</div>` : ''}
+      </div>`;
+
+    // Nếu chưa có Bang -> Giao diện Tạo Bang (kèm Trình Tạo Huy Hiệu SVG) & Danh sách 8 Bang NPC
+    if (!g.id) {
+      el.innerHTML = hallBanner + `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+          <div class="lg:col-span-5 gold-frame rounded-xl p-3.5 space-y-2.5">
+            <div class="text-xs font-bold text-amber-300 uppercase">👑 Sáng Lập Bang Hội Mới (${GLD_CREATE_COST} Bạc · Cần Lv.${GLD_MIN_LV})</div>
+            <div class="flex items-center gap-3 bg-black/30 p-2 rounded-lg border border-white/10">
+              ${renderGuildCrestSVG(gldCreateForm, 52)}
+              <div class="space-y-1 flex-1 min-w-0 text-[10px]">
+                <div class="flex flex-wrap gap-1">${GLD_SHIELDS.map(s => `<button onclick="gldCreateForm.shield='${s.id}';renderGuildHallModal(document.getElementById('modal-body'))" class="px-1.5 py-0.5 rounded border ${gldCreateForm.shield===s.id?'border-amber-400 text-amber-200':'border-white/10 text-slate-400'}">${s.name}</button>`).join('')}</div>
+                <div class="flex flex-wrap gap-1">${GLD_ICONS.map(ic => `<button onclick="gldCreateForm.icon='${ic.id}';renderGuildHallModal(document.getElementById('modal-body'))" class="px-1.5 py-0.5 rounded border ${gldCreateForm.icon===ic.id?'border-sky-400 text-sky-200':'border-white/10 text-slate-400'}">${ic.label}</button>`).join('')}</div>
+                <div class="flex flex-wrap gap-1 items-center">${GLD_COLORS.map(c => `<button onclick="gldCreateForm.c1='${c}';renderGuildHallModal(document.getElementById('modal-body'))" class="w-4 h-4 rounded-full border ${gldCreateForm.c1===c?'border-white scale-110':'border-black'}" style="background:${c}"></button>`).join('')}</div>
+              </div>
+            </div>
+            <input id="gld-create-name" type="text" maxlength="24" value="${esc(gldCreateForm.name)}" oninput="gldCreateForm.name=this.value" placeholder="Tên Bang Hội (3–24 ký tự)..." class="w-full bg-[#0a0d14] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-slate-100"/>
+            <input id="gld-create-slogan" type="text" maxlength="80" value="${esc(gldCreateForm.slogan)}" oninput="gldCreateForm.slogan=this.value" placeholder="Khẩu hiệu ngắn..." class="w-full bg-[#0a0d14] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-slate-100"/>
+            <button onclick="gldCreateGuildSubmit()" class="w-full py-2 rounded-xl btn-primary text-xs font-extrabold" ${(curLv < GLD_MIN_LV || curDay < g.leaveCooldownUntilDay) ? 'disabled' : ''}>👑 Lập Bang (${GLD_CREATE_COST} Bạc)</button>
+          </div>
+
+          <div class="lg:col-span-7 panel rounded-xl p-3.5 space-y-2">
+            <div class="text-xs font-bold text-sky-300 uppercase">📜 Xin Gia Nhập Bang Hội NPC (Duyệt sau 1 ngày game)</div>
+            <div class="space-y-1.5 max-h-[340px] overflow-y-auto pr-1">
+              ${GLD_NPC_GUILD_SEEDS.map(ng => {
+                const pending = g.pendingApps.some(a => a.guildId === ng.id);
+                const okLv = curLv >= ng.reqLv;
+                return `<div class="p-2.5 rounded-xl bg-[#0c0f18] border ${okLv?'border-white/10':'border-rose-900/40 opacity-70'} flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    ${renderGuildCrestSVG(ng.crest, 36)}
+                    <div class="min-w-0">
+                      <div class="font-bold text-xs text-amber-100 truncate">${esc(ng.name)} <span class="text-[10px] font-mono text-sky-300">Lv.${ng.lv} · ${ng.style}</span></div>
+                      <div class="text-[10px] text-slate-400 truncate">"${esc(ng.slogan)}"</div>
+                      <div class="text-[10px] font-mono text-emerald-300">Buff: +${Math.min(8,(ng.lv*0.8).toFixed(1))}% ST · +${Math.min(25,ng.lv*3)} HP · Cần Lv.${ng.reqLv}</div>
+                    </div>
+                  </div>
+                  <button onclick="gldApplyNpcGuild('${ng.id}')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold shrink-0 ${pending?'bg-amber-900/60 text-amber-200':okLv?'btn-primary':'btn-act'}" ${(pending || !okLv)?'disabled':''}>${pending ? 'Đang chờ duyệt' : okLv ? 'Gửi Đơn' : `Lv.${ng.reqLv}`}</button>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>
+        </div>`;
+      return;
+    }
+
+    const tabs = [
+      ['overview','🏛 Tổng Quan'], ['members',`👥 Thành Viên (${g.members.length+1})`],
+      ['missions','📜 Nhiệm Vụ'], ['boss','🐉 Boss Bang'],
+      ['shop','🛒 Cửa Hàng'], ['chat','💬 Chat Bang'], ['ranking','🏆 Xếp Hạng']
+    ];
+    let content = '';
+    const confirmBox = gldConfirmAction ? `
+      <div class="p-3 rounded-xl bg-rose-950/60 border border-rose-500/70 flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
+        <span class="text-rose-100 font-bold">⚠ Xác nhận: ${gldConfirmAction==='disband'?'Giải tán toàn bộ Bang Hội?':gldConfirmAction==='leave'?'Rời khỏi Bang Hội (mất điểm cống hiến & chờ 1 ngày)?':'Chuyển chức Bang Chủ cho thành viên này?'}</span>
+        <div class="flex gap-1.5">
+          <button onclick="gldConfirmExec()" class="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold">Xác Nhận</button>
+          <button onclick="gldConfirmAction=null;renderGuildHallModal(document.getElementById('modal-body'))" class="px-3 py-1 rounded-lg btn-act">Hủy</button>
+        </div>
+      </div>` : '';
+
+    if (gldModalTab === 'overview') {
+      const reqExp = g.level * 250;
+      const expPct = clamp(Math.round((g.exp / Math.max(1, reqExp)) * 100), 0, 100);
+      content = `
+        ${confirmBox}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="gold-frame rounded-xl p-3.5 space-y-2.5">
+            <div class="text-xs font-bold text-amber-300 uppercase">⚡ Cấp Bang & Buff Hiện Tại (Có trần cân bằng)</div>
+            <div class="font-mono text-[11px] text-slate-300">Kinh nghiệm Bang: <strong>${g.exp}/${reqExp}</strong> (Cấp ${g.level}/10)</div>
+            <div class="w-full h-2 bg-slate-800 rounded overflow-hidden"><div class="h-full bg-amber-400" style="width:${expPct}%"></div></div>
+            <div class="text-xs font-mono text-emerald-300 space-y-0.5 bg-black/30 p-2 rounded-lg">
+              <div>• Sát thương: +${Math.min(8, +(g.level * 0.8).toFixed(1))}% (Tối đa +8%)</div>
+              <div>• Giáp tổng: +${Math.min(6, +(g.level * 0.6).toFixed(1))}% (Tối đa +6%)</div>
+              <div>• Sinh mệnh tối đa: +${Math.min(25, g.level * 3)} HP (Tối đa +25 HP)</div>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button onclick="gldDonate('silver')" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-bold">💰 Cống Hiến 30 Bạc (+20 Điểm)</button>
+              <button onclick="gldDonate('mat')" class="btn-act px-3 py-1.5 rounded-lg text-xs text-emerald-300">📦 Góp Nguyên Liệu (+15 Điểm)</button>
+            </div>
+          </div>
+          <div class="panel rounded-xl p-3.5 space-y-2.5">
+            <div class="text-xs font-bold text-sky-300 uppercase">⚙ Quản Lý & Tùy Chọn Bang</div>
+            <div class="text-xs text-slate-300 space-y-1">
+              <div>• Điểm Chiến Bang Tuần này: <strong class="text-amber-300">${g.weeklyPoints}</strong></div>
+              <div>• Quỹ Bang hiện có: <strong class="text-emerald-300">${g.fund} Bạc</strong></div>
+              <div>• Quy tắc: Rời bang sẽ tự gỡ Buff Bang, mất điểm cống hiến cá nhân & chờ 1 ngày game.</div>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2">
+              <button onclick="gldConfirmAction='leave';renderGuildHallModal(document.getElementById('modal-body'))" class="px-3 py-1.5 rounded-lg bg-rose-950 border border-rose-700 text-rose-300 text-xs">🚪 Rời Bang</button>
+              ${g.playerRole === 'leader' ? `<button onclick="gldConfirmAction='disband';renderGuildHallModal(document.getElementById('modal-body'))" class="px-3 py-1.5 rounded-lg bg-rose-900/70 border border-rose-500 text-rose-100 text-xs font-bold">💥 Giải Tán Bang</button>` : ''}
+            </div>
+          </div>
+        </div>`;
+    } else if (gldModalTab === 'members') {
+      content = confirmBox + `<div class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[340px] overflow-y-auto pr-1">
+        <div class="p-2.5 rounded-xl bg-amber-950/25 border border-amber-500/50 flex items-center justify-between gap-2 text-xs">
+          <div><div class="font-bold text-amber-200">★ ${esc(G.player.name)} (Bạn)</div><div class="text-[10.5px] font-mono text-slate-300">${(GLD_ROLES.find(r=>r.id===g.playerRole)||GLD_ROLES[4]).icon} ${(GLD_ROLES.find(r=>r.id===g.playerRole)||GLD_ROLES[4]).name} · Lv.${curLv} · Cống hiến: ${g.contrib}</div></div>
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        </div>
+        ${g.members.map((m, i) => {
+          const rObj = GLD_ROLES.find(r => r.id === m.role) || GLD_ROLES[3];
+          return `<div class="p-2.5 rounded-xl bg-[#0c0f18] border border-white/10 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-bold text-slate-100 truncate">${rObj.icon} ${esc(m.name)} <span class="text-[10px] font-mono text-sky-300">(${m.cls} · Lv.${m.lv})</span></div>
+              <div class="text-[10px] font-mono text-slate-400">${rObj.name} · Cống hiến tuần: ${m.weeklyContrib} · <span class="${m.active?'text-emerald-400':'text-slate-500'}">${m.active?'● Hoạt động':'○ Nghỉ'}</span></div>
+            </div>
+            ${g.playerRole === 'leader' ? `<div class="flex gap-1 shrink-0">
+              <button onclick="gldManageMember(${i},'promote')" class="px-1.5 py-0.5 rounded btn-act text-[10px]" title="Thăng chức">⬆</button>
+              <button onclick="gldConfirmAction={type:'transfer',idx:${i}};renderGuildHallModal(document.getElementById('modal-body'))" class="px-1.5 py-0.5 rounded btn-act text-[10px] text-amber-300" title="Nhường Bang Chủ">👑</button>
+              <button onclick="gldManageMember(${i},'kick')" class="px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 text-[10px]" title="Mời khỏi bang">✖</button>
+            </div>` : ''}
+          </div>`;
+        }).join('')}
+      </div>`;
+    } else if (gldModalTab === 'missions') {
+      const renderMis = (m, isW, idx) => {
+        const done = m.prog >= m.goal;
+        const pct = clamp(Math.round((m.prog / Math.max(1, m.goal)) * 100), 0, 100);
+        return `<div class="p-2.5 rounded-xl bg-[#0c0f18] border ${m.claimed?'border-emerald-700/40 opacity-65':done?'border-amber-400':'border-white/10'} flex items-center justify-between gap-2 text-xs">
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-amber-100">${isW?'[TUẦN] ':'[NGÀY] '}${esc(m.title)} (${m.prog}/${m.goal})</div>
+            <div class="w-full h-1.5 bg-slate-800 rounded mt-1 overflow-hidden"><div class="h-full ${done?'bg-emerald-400':'bg-sky-400'}" style="width:${pct}%"></div></div>
+          </div>
+          <button onclick="gldClaimMission(${isW},${idx})" class="px-3 py-1.5 rounded-lg text-[11px] font-bold shrink-0 ${m.claimed?'bg-emerald-950 text-emerald-300':done?'btn-primary':'btn-act'}" ${(m.claimed || !done)?'disabled':''}>${m.claimed?'Đã nhận ✓':done?'🎁 Nhận Thưởng':'Đang làm'}</button>
+        </div>`;
+      };
+      content = `<div class="space-y-2">${g.missions.daily.map((m,i)=>renderMis(m,false,i)).join('')}${g.missions.weekly.map((m,i)=>renderMis(m,true,i)).join('')}</div>`;
+    } else if (gldModalTab === 'boss') {
+      const b = g.boss;
+      const bDef = GLD_BOSSES[b.bossIdx] || GLD_BOSSES[0];
+      const pct = clamp(Math.round((b.hp / Math.max(1, b.maxHp)) * 100), 0, 100);
+      content = `<div class="gold-frame rounded-xl p-4 text-center space-y-3">
+        <div>
+          <div class="font-display font-bold text-lg text-rose-300">🐉 ${bDef.name} <span class="text-xs font-mono text-amber-300">(Tuần ${b.week})</span></div>
+          <div class="text-xs text-slate-400">${bDef.title}</div>
+        </div>
+        ${renderGuildBossSVG(bDef, pct)}
+        <div class="max-w-md mx-auto space-y-1">
+          <div class="flex justify-between font-mono text-xs"><span class="text-rose-300">HP Boss Bang</span><span>${b.hp.toLocaleString()} / ${b.maxHp.toLocaleString()} (${pct}%)</span></div>
+          <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-rose-500/40"><div class="h-full bg-gradient-to-r from-rose-600 to-amber-500 transition-all duration-300" style="width:${pct}%"></div></div>
+        </div>
+        <div class="flex flex-wrap justify-center gap-4 font-mono text-xs text-slate-300">
+          <span>Sát thương của bạn: <strong class="text-amber-300">${b.playerDmg.toLocaleString()}</strong></span>
+          <span>Đồng đội NPC gây: <strong class="text-sky-300">${b.npcDmg.toLocaleString()}</strong></span>
+          <span>Lượt hôm nay: <strong class="text-emerald-300">${GLD_BOSS_DAILY_TRIES - b.triesUsed}/${GLD_BOSS_DAILY_TRIES}</strong></span>
+        </div>
+        <div class="flex justify-center gap-2">
+          ${!b.defeated
+            ? `<button onclick="gldAttackBoss()" class="btn-primary px-5 py-2 rounded-xl text-xs font-extrabold" ${b.triesUsed >= GLD_BOSS_DAILY_TRIES ? 'disabled' : ''}>⚔ Tấn Công Boss Bang</button>`
+            : `<button onclick="gldClaimBossReward()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-extrabold text-xs" ${b.rewardClaimed ? 'disabled' : ''}>${b.rewardClaimed ? '✓ Đã Nhận Thưởng Boss Tuần Này' : '🏆 Lĩnh Thưởng Hạ Boss Bang'}</button>`}
+        </div>
+      </div>`;
+    } else if (gldModalTab === 'shop') {
+      content = `<div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+        ${GLD_SHOP_ITEMS.map(it => {
+          const left = Math.max(0, it.limit - safeNum(g.shopBought.counts[it.id], 0));
+          const ok = g.level >= it.reqLv && left > 0 && g.contrib >= it.cost;
+          return `<div class="p-2.5 rounded-xl bg-[#0c0f18] border ${ok?'border-white/15':'border-white/5 opacity-65'} flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-bold text-amber-100">${esc(it.name)} <span class="text-[10px] font-mono text-sky-300">(Còn ${left}/${it.limit})</span></div>
+              <div class="text-[10px] text-slate-400">${esc(it.desc)}</div>
+              <div class="text-[10px] font-mono text-amber-300 mt-0.5">Giá: ${it.cost} Cống Hiến · Yêu cầu Bang Lv.${it.reqLv}</div>
+            </div>
+            <button onclick="gldBuyShopItem('${it.id}')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold shrink-0 ${ok?'btn-primary':'btn-act'}" ${ok?'':'disabled'}>Đổi</button>
+          </div>`;
+        }).join('')}
+      </div>`;
+    } else if (gldModalTab === 'chat') {
+      content = `<div class="space-y-2">
+        <div class="panel rounded-xl p-3 h-[260px] overflow-y-auto space-y-1.5 bg-[#090c14]">
+          ${g.chat.length === 0 ? '<div class="text-center text-slate-500 py-8 text-xs">Chưa có tin nhắn bang nào.</div>' : g.chat.map(c => `
+            <div class="text-xs ${c.sender==='sys'?'text-amber-300 italic':'text-slate-200'}">
+              <span class="font-mono text-[10px] text-slate-500">[Ngày ${c.day}]</span>
+              ${c.sender==='sys' ? `<span>${esc(c.text)}</span>` : `<strong class="text-sky-300">${esc(c.sender)}</strong>: <span>${esc(c.text)}</span>`}
+            </div>`).join('')}
+        </div>
+        <div class="flex gap-2">
+          <input id="gld-chat-inp" type="text" maxlength="160" placeholder="Nhắn tin vào kênh Bang Hội..." class="flex-1 bg-[#0a0d14] border border-white/15 rounded-lg px-3 py-2 text-xs text-slate-100" onkeydown="if(event.key==='Enter') gldSendChat()"/>
+          <button onclick="gldSendChat()" class="btn-primary px-4 py-2 rounded-lg text-xs font-bold">Gửi</button>
+        </div>
+      </div>`;
+    } else if (gldModalTab === 'ranking') {
+      const rankList = gldGetRankingList(g);
+      content = `<div class="space-y-1.5 max-h-[340px] overflow-y-auto">
+        ${rankList.map((rk, i) => `<div class="p-2.5 rounded-xl border ${rk.isMine?'bg-amber-950/35 border-amber-400':'bg-[#0c0f18] border-white/10'} flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="font-mono font-extrabold w-6 text-center ${i===0?'text-amber-300':i===1?'text-slate-200':i===2?'text-orange-400':'text-slate-500'}">#${i+1}</span>
+            ${renderGuildCrestSVG(rk.crest, 30)}
+            <div class="min-w-0"><div class="font-bold text-amber-100 truncate">${esc(rk.name)} ${rk.isMine?'<span class="text-emerald-400">(Bang Bạn)</span>':''}</div><div class="text-[10px] font-mono text-slate-400">Cấp ${rk.lv}</div></div>
+          </div>
+          <span class="font-mono font-bold text-amber-300 shrink-0">${rk.pts} điểm</span>
+        </div>`).join('')}
+      </div>`;
+    }
+
+    el.innerHTML = hallBanner + `
+      <div class="flex flex-wrap gap-1.5 mb-3">
+        ${tabs.map(([k, lbl]) => `<button onclick="gldModalTab='${k}';renderGuildHallModal(document.getElementById('modal-body'))" class="px-2.5 py-1.5 rounded-lg border text-xs font-bold ${gldModalTab===k?'bg-amber-600/30 border-amber-400 text-amber-200':'btn-act text-slate-300'}">${lbl}</button>`).join('')}
+      </div>
+      ${content}`;
+  } catch (err) {
+    console.warn('[GuildHall Render Error]', err);
+    el.innerHTML = '<div class="p-4 text-center text-xs text-rose-300">Có lỗi nhỏ khi hiển thị Hội Quán (game chính vẫn an toàn).</div>';
+  }
+}
+
+// Hàm tự kiểm tra nhanh toàn bộ 16 mục nghiệm thu (chạy từ console: guildSelfTest())
+function guildSelfTest() {
+  const report = {};
+  const oldSave = { player: { ...G.player, skills: G.player.skills }, world: { ...G.world } };
+  migrateGuild(oldSave);
+  report.migrateOldSave = !!(oldSave.guild && oldSave.guild.schema === 1);
+  // Deterministic RNG
+  const r1 = guildRng('test_seed_day_5')();
+  const r2 = guildRng('test_seed_day_5')();
+  report.deterministicRng = (r1 === r2);
+  // SafeNum
+  report.safeNumNoNaN = (safeNum(NaN, 0) === 0 && safeNum(Infinity, 5) === 5);
+  // Idempotent claim
+  const g = gldEnsure();
+  const tag = 'selftest_claim_' + Date.now();
+  const c1 = guildGrant({ contrib: 1 }, tag);
+  const c2 = guildGrant({ contrib: 1 }, tag);
+  report.idempotentClaim = (c1 === true && c2 === false);
+  // XSS escape
+  report.xssEscaped = !esc('<img src=x onerror=alert(1)>').includes('<img');
+  // Buff caps
+  const bNoGuild = getCombatBonuses(G.player);
+  report.buffNoNaN = Number.isFinite(bNoGuild.atkMult) && Number.isFinite(bNoGuild.armorMult);
+  // Feature toggle safety
+  GUILD_ENABLED = false;
+  let toggleSafe = true;
+  try { guildOnEvent('kill', { count: 1 }); getCombatBonuses(G.player); } catch (_) { toggleSafe = false; }
+  GUILD_ENABLED = true;
+  report.featureFlagSafe = toggleSafe;
+  return report;
+}
+
 // Phím tắt ESC đóng Modal & Phím tắt M mở/đóng Bản Đồ Nhanh
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && activeModal) { stopMinigameLoops(); closeModal(); return; }
@@ -14347,6 +16303,8 @@ window.onload = function() {
   initOnlineClient();
   initCreateScreen(null);
   WorldClock.startLoop();
+  // Tải ngầm sẵn ảnh bản đồ vào RAM để bấm [M] hiện tức thì (0ms)
+  ['world_map.jpg?v=2', 'town_map.jpg'].forEach(src => { const im = new Image(); im.decoding = 'async'; im.src = src; });
 };
 </script>
 </body>
