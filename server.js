@@ -131,6 +131,25 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (host_id) REFERENCES users(id)
   );
+  CREATE TABLE IF NOT EXISTS giftcodes (
+    code TEXT PRIMARY KEY COLLATE NOCASE,
+    silver INTEGER NOT NULL DEFAULT 0,
+    tickets INTEGER NOT NULL DEFAULT 0,
+    mat_id TEXT NOT NULL DEFAULT '',
+    mat_qty INTEGER NOT NULL DEFAULT 0,
+    max_uses INTEGER NOT NULL DEFAULT 100,
+    used_count INTEGER NOT NULL DEFAULT 0,
+    note TEXT NOT NULL DEFAULT '',
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE IF NOT EXISTS giftcode_claims (
+    code TEXT NOT NULL COLLATE NOCASE,
+    user_id INTEGER NOT NULL,
+    claimed_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (code, user_id),
+    FOREIGN KEY (user_id) REFERENCES users(id)
+  );
 `);
 
 // Nâng cấp an toàn cột role cho database cũ
@@ -192,6 +211,22 @@ function cloudDeleteSaveByUserId(userId) {
     .catch(err => console.warn('[CloudSync] Lỗi xóa save trên Cloud:', err.message));
 }
 
+function cloudSyncGiftcode(code) {
+  if (!HAS_EXTERNAL_CLOUD) return;
+  const gc = db.prepare('SELECT code, silver, tickets, mat_id, mat_qty, max_uses, used_count, note, active, created_at FROM giftcodes WHERE code = ?').get(code);
+  if (!gc) return;
+  supabaseRequest('POST', 'hnlg_giftcodes?on_conflict=code', [gc], { Prefer: 'resolution=merge-duplicates,return=minimal' })
+    .catch(err => console.warn('[CloudSync] Lỗi đồng bộ giftcode:', err.message));
+}
+
+function cloudSyncGiftcodeClaim(code, userId) {
+  if (!HAS_EXTERNAL_CLOUD) return;
+  const cl = db.prepare('SELECT code, user_id, claimed_at FROM giftcode_claims WHERE code = ? AND user_id = ?').get(code, userId);
+  if (!cl) return;
+  supabaseRequest('POST', 'hnlg_giftcode_claims?on_conflict=code,user_id', [cl], { Prefer: 'resolution=merge-duplicates,return=minimal' })
+    .catch(err => console.warn('[CloudSync] Lỗi đồng bộ giftcode claim:', err.message));
+}
+
 async function restoreFromSupabaseOnBoot() {
   if (!HAS_EXTERNAL_CLOUD) return;
   try {
@@ -237,6 +272,41 @@ async function restoreFromSupabaseOnBoot() {
           Number(s.story_ch || 1), Number(s.silver || 60), s.loc || 'frontier',
           s.save_json, s.updated_at || new Date().toISOString()
         );
+      }
+    }
+    const remoteGiftcodes = await supabaseRequest('GET', 'hnlg_giftcodes?select=*');
+    if (Array.isArray(remoteGiftcodes) && remoteGiftcodes.length > 0) {
+      const insGc = db.prepare(`
+        INSERT INTO giftcodes (code, silver, tickets, mat_id, mat_qty, max_uses, used_count, note, active, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(code) DO UPDATE SET
+          silver = excluded.silver,
+          tickets = excluded.tickets,
+          mat_id = excluded.mat_id,
+          mat_qty = excluded.mat_qty,
+          max_uses = excluded.max_uses,
+          used_count = excluded.used_count,
+          note = excluded.note,
+          active = excluded.active
+      `);
+      for (const g of remoteGiftcodes) {
+        if (!g || !g.code) continue;
+        insGc.run(
+          g.code, Number(g.silver || 0), Number(g.tickets || 0),
+          g.mat_id || '', Number(g.mat_qty || 0), Number(g.max_uses || 100),
+          Number(g.used_count || 0), g.note || '', Number(g.active ?? 1),
+          g.created_at || new Date().toISOString()
+        );
+      }
+    }
+    const remoteClaims = await supabaseRequest('GET', 'hnlg_giftcode_claims?select=*');
+    if (Array.isArray(remoteClaims) && remoteClaims.length > 0) {
+      const insCl = db.prepare(`
+        INSERT OR IGNORE INTO giftcode_claims (code, user_id, claimed_at) VALUES (?, ?, ?)
+      `);
+      for (const cl of remoteClaims) {
+        if (!cl || !cl.code || !cl.user_id) continue;
+        insCl.run(cl.code, cl.user_id, cl.claimed_at || new Date().toISOString());
       }
     }
     console.log(`[CloudSync] Đã khôi phục ${remoteUsers?.length || 0} tài khoản & ${remoteSaves?.length || 0} bản lưu từ Supabase Cloud.`);
@@ -495,6 +565,11 @@ app.get('/map.png', (req, res) => {
   return sendCachedImg(res, fs.existsSync(mp) ? mp : path.join(__dirname, 'world_map.jpg'));
 });
 app.get('/town_map.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_map.jpg')));
+app.get('/town_mistwood.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_mistwood.jpg')));
+app.get('/town_volcano.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_volcano.jpg')));
+app.get('/town_abyss.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_abyss.jpg')));
+app.get('/town_ashswamp.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_ashswamp.jpg')));
+app.get('/town_portcity.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_portcity.jpg')));
 
 function extractRawToken(req) {
   const cookies = parseCookies(req.headers.cookie);
@@ -656,7 +731,85 @@ app.get('/api/admin/overview', authRequired, adminRequired, (req, res) => {
     onlineCount: onlineUsers
   };
 
-  res.json({ ok: true, stats, users });
+  const giftcodes = db.prepare(`
+    SELECT code, silver, tickets, mat_id, mat_qty, max_uses, used_count, note, active, created_at
+    FROM giftcodes ORDER BY created_at DESC LIMIT 100
+  `).all();
+
+  res.json({ ok: true, stats, users, giftcodes });
+});
+
+app.post('/api/admin/giftcode/create', authRequired, adminRequired, (req, res) => {
+  let code = String(req.body.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  if (!code) {
+    code = 'HNLG-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+  }
+  if (code.length < 3 || code.length > 24) {
+    return res.status(400).json({ error: 'Mã Giftcode cần từ 3–24 ký tự (chữ hoa, số, - hoặc _).' });
+  }
+  const silver = Math.max(0, Math.min(50000, parseInt(req.body.silver, 10) || 0));
+  const tickets = Math.max(0, Math.min(200, parseInt(req.body.tickets, 10) || 0));
+  const matId = String(req.body.matId || '').trim().slice(0, 40);
+  const matQty = matId ? Math.max(0, Math.min(99, parseInt(req.body.matQty, 10) || 0)) : 0;
+  const maxUses = Math.max(1, Math.min(100000, parseInt(req.body.maxUses, 10) || 100));
+  const note = String(req.body.note || 'Quà Giftcode từ Admin').trim().slice(0, 100);
+  if (silver === 0 && tickets === 0 && matQty === 0) {
+    return res.status(400).json({ error: 'Giftcode phải có ít nhất 1 phần quà (Bạc / Vé Gacha / Nguyên liệu)!' });
+  }
+  const exists = db.prepare('SELECT code FROM giftcodes WHERE code = ?').get(code);
+  if (exists) return res.status(409).json({ error: `Mã "${code}" đã tồn tại!` });
+
+  db.prepare(`
+    INSERT INTO giftcodes (code, silver, tickets, mat_id, mat_qty, max_uses, used_count, note, active)
+    VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1)
+  `).run(code, silver, tickets, matId, matQty, maxUses, note);
+  cloudSyncGiftcode(code);
+  res.json({ ok: true, giftcode: db.prepare('SELECT * FROM giftcodes WHERE code = ?').get(code) });
+});
+
+app.post('/api/admin/giftcode/toggle', authRequired, adminRequired, (req, res) => {
+  const code = String(req.body.code || '').trim().toUpperCase();
+  const row = db.prepare('SELECT code, active FROM giftcodes WHERE code = ?').get(code);
+  if (!row) return res.status(404).json({ error: 'Không tìm thấy Giftcode!' });
+  const nextActive = row.active ? 0 : 1;
+  db.prepare('UPDATE giftcodes SET active = ? WHERE code = ?').run(nextActive, row.code);
+  cloudSyncGiftcode(row.code);
+  res.json({ ok: true, code: row.code, active: nextActive });
+});
+
+app.post('/api/giftcode/redeem', authRequired, (req, res) => {
+  const code = String(req.body.code || '').trim().toUpperCase();
+  if (!code) return res.status(400).json({ error: 'Vui lòng nhập mã Giftcode!' });
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const gc = db.prepare('SELECT * FROM giftcodes WHERE code = ?').get(code);
+    if (!gc) { db.exec('ROLLBACK'); return res.status(404).json({ error: 'Mã Giftcode không tồn tại!' }); }
+    if (!gc.active) { db.exec('ROLLBACK'); return res.status(400).json({ error: 'Mã Giftcode này đã bị tạm khóa!' }); }
+    if (gc.used_count >= gc.max_uses) { db.exec('ROLLBACK'); return res.status(400).json({ error: 'Mã Giftcode đã hết lượt sử dụng!' }); }
+    const claimed = db.prepare('SELECT 1 FROM giftcode_claims WHERE code = ? AND user_id = ?').get(gc.code, req.user.id);
+    if (claimed) { db.exec('ROLLBACK'); return res.status(409).json({ error: 'Tài khoản của bạn đã sử dụng mã Giftcode này rồi!' }); }
+
+    db.prepare('UPDATE giftcodes SET used_count = used_count + 1 WHERE code = ?').run(gc.code);
+    db.prepare('INSERT INTO giftcode_claims (code, user_id) VALUES (?, ?)').run(gc.code, req.user.id);
+    db.exec('COMMIT');
+
+    cloudSyncGiftcode(gc.code);
+    cloudSyncGiftcodeClaim(gc.code, req.user.id);
+    res.json({
+      ok: true,
+      reward: {
+        code: gc.code,
+        silver: gc.silver,
+        tickets: gc.tickets,
+        matId: gc.mat_id,
+        matQty: gc.mat_qty,
+        note: gc.note
+      }
+    });
+  } catch (e) {
+    try { db.exec('ROLLBACK'); } catch (_) {}
+    res.status(500).json({ error: 'Lỗi khi đổi Giftcode!' });
+  }
 });
 
 app.post('/api/admin/grant', authRequired, adminRequired, (req, res) => {
