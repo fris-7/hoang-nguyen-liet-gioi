@@ -1,0 +1,16 @@
+# Dependencies & Electron build output
+node_modules/
+dist/
+
+# Local SQLite database & logs
+data/
+*.db
+*.db-shm
+*.db-wal
+*.log
+npm-debug.log*
+
+# Environment & OS files
+.env
+.DS_Store
+Thumbs.db

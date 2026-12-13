@@ -1,0 +1,46 @@
+{
+  "name": "hoang-nguyen-liet-gioi-online",
+  "version": "1.0.0",
+  "description": "Hoang Nguyên Liệt Giới — Vết Nứt Cổ Đại (Desktop .exe + Online Server)",
+  "main": "electron-main.js",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "desktop": "electron .",
+    "build:exe": "powershell -ExecutionPolicy Bypass -File ./build_release.ps1"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.hoangnguyen.lietgioi",
+    "productName": "HoangNguyenLietGioi",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron-main.js",
+      "server.js",
+      "hoang_nguyen_liet_gioi.html",
+      "icon.png",
+      "icon.ico",
+      "world_map.jpg",
+      "map.png",
+      "town_map.jpg",
+      "package.json",
+      "node_modules/**"
+    ],
+    "win": {
+      "icon": "icon.ico",
+      "target": "portable",
+      "artifactName": "HoangNguyenLietGioi.exe"
+    }
+  }
+}

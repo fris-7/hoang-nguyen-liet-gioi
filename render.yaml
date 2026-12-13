@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: hoang-nguyen-liet-gioi
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/world
+    envVars:
+      - key: NODE_VERSION
+        value: "22.14.0"
+      - key: NODE_ENV
+        value: production
