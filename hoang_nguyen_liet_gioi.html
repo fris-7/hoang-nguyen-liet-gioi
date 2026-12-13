@@ -687,6 +687,7 @@
           <button onclick="openModal('worldboss')" class="nav-item"><span>🐉 Boss Thế Giới</span><span id="nav-wb-badge" class="text-[11px] text-rose-400">🔒 Lv.32</span></button>
           <button onclick="openModal('tower')" class="nav-item"><span>🗼 Tháp Vết Nứt</span><span id="nav-tower-badge" class="text-[11px] text-amber-300">T.1</span></button>
           <button onclick="openModal('gacha')" class="nav-item"><span>🎲 Triệu Hồi Pet</span><span id="nav-gacha-badge" class="text-[11px] text-purple-300">🔒 Ch.3</span></button>
+          <button onclick="openModal('hero_gacha_v2')" class="nav-item"><span class="text-amber-300">🎴 Gacha 5 Banner Tướng</span><span class="text-[10px] font-mono text-amber-400">6v6</span></button>
           <button onclick="openModal('hub')" class="nav-item"><span>📅 Hoạt Động & Thư</span><span class="text-[11px] text-emerald-300">NEW</span></button>
           <button onclick="openModal('guild_hall')" class="nav-item"><span class="text-amber-300">🏛 Hội Quán Bang</span><span class="text-[11px] font-mono text-amber-400">HỘI</span></button>
           <button onclick="openModal('harem')" class="nav-item"><span class="text-pink-300">🌸 Hậu Cung & Gia Viên</span><span id="nav-harem-badge" class="text-[11px] font-mono text-pink-400">NHÀ</span></button>
@@ -1125,81 +1126,14 @@ const MATERIALS = {
   rift_bait:    { id:'rift_bait',    name:'Mồi Ma Tinh',    cat:'Câu cá', val:42, wt:0.2, tier:3, baitBonus:0.55, biteSpeed:1.45 }
 };
 
-// ---------- 6. KHO 40 CHIÊU THỨC CỤ THỂ ----------
+// ---------- 6. BỘ 6 KỸ NĂNG CƠ BẢN CHUẨN SP / TU (v2.0 — SẴN SÀNG MỞ RỘNG SHOP & GACHA SKILL) ----------
 const MOVES_40 = [
-  // Nhóm A: 6 chiêu cơ bản
-  { id:'m01', name:'Đánh thường', group:'Cơ bản', reqSkill:null, reqLv:1, reqWep:'any', sta:6, h:1.00, mult:1.00, type:'atk', desc:'100% ST vũ khí/tay không.' },
-  { id:'m02', name:'Đòn mạnh', group:'Cơ bản', reqSkill:null, reqLv:1, reqWep:'any', sta:14, h:1.35, mult:1.45, acc:-10, poise:25, type:'atk', desc:'145% ST, +25% Phá thế, -10% CX.' },
-  { id:'m03', name:'Né nghiêng', group:'Cơ bản', reqSkill:null, reqLv:1, reqWep:'any', sta:8, h:0.75, type:'buff', eff:'dodge_stance', desc:'+35% Né đến lượt sau; né trúng +15 STA.' },
-  { id:'m04', name:'Thủ thế', group:'Cơ bản', reqSkill:null, reqLv:1, reqWep:'any', sta:7, h:0.85, type:'buff', eff:'guard_stance', desc:'Giảm 40% ST nhận, +50% kháng Gãy xương.' },
-  { id:'m05', name:'Bước chiến thuật', group:'Cơ bản', reqSkill:null, reqLv:1, reqWep:'any', sta:6, h:0.70, type:'move', desc:'Tiến hoặc lùi 1 Hàng (Tiền <-> Trung <-> Hậu).' },
-  { id:'m06', name:'Điều tức hồi hơi', group:'Cơ bản', reqSkill:null, reqLv:1, reqWep:'any', sta:0, h:0.90, type:'self', eff:'breathe', desc:'Hồi 25 + 0.8*Sức bền STA, xóa Loạng choạng.' },
-  // Nhóm B: 14 chiêu cận chiến
-  { id:'m07', name:'Đâm hiểm', group:'Cận chiến', reqSkill:'melee', reqLv:5, reqWep:'dagger', sta:8, h:0.70, mult:0.90, bleed:0.6, critUnarm:2.2, type:'atk', desc:'Dao găm: x2.2 chí mạng hở giáp, 60% Chảy máu.' },
-  { id:'m08', name:'Liên hoàn cắt', group:'Cận chiến', reqSkill:'melee', reqLv:12, reqWep:'dagger,fist', sta:15, h:0.95, mult:0.50, hits:3, type:'atk', desc:'Dao/Quyền: 3 nhát x 50% ST, dễ kích hoạt độc.' },
-  { id:'m09', name:'Chém phản xạ', group:'Cận chiến', reqSkill:'melee', reqLv:5, reqWep:'sword', sta:10, h:0.85, mult:1.10, effAfter:'guard_light', type:'atk', desc:'Kiếm đơn: 110% ST, +15% Đỡ đến lượt sau.' },
-  { id:'m10', name:'Kiếm thế xuyên tâm', group:'Cận chiến', reqSkill:'melee', reqLv:15, reqWep:'sword', sta:16, h:1.10, mult:1.40, penAdd:0.35, forceZone:'chest', type:'atk', desc:'Kiếm đơn: 140% ST, xuyên 35% giáp, tự ngắm Ngực.' },
-  { id:'m11', name:'Trọng trảm bổ đôi', group:'Cận chiến', reqSkill:'melee', reqLv:6, reqWep:'greatsword', sta:20, h:1.45, mult:1.90, poise:100, type:'atk', desc:'Đại kiếm: 190% ST, phá thế cực mạnh.' },
-  { id:'m12', name:'Quét ngang chiến trường', group:'Cận chiến', reqSkill:'melee', reqLv:14, reqWep:'greatsword,spear', sta:22, h:1.40, mult:1.15, aoeRow:0, type:'atk', desc:'Đại kiếm/Giáo: 115% ST toàn bộ Tiền tuyến địch.' },
-  { id:'m13', name:'Bổ phá khiên', group:'Cận chiến', reqSkill:'melee', reqLv:5, reqWep:'axe', sta:15, h:1.25, mult:1.30, ignoreGuard:true, type:'atk', desc:'Rìu: 130% ST, xuyên Thủ thế, phá độ bền giáp.' },
-  { id:'m14', name:'Xé thịt cuồng bạo', group:'Cận chiến', reqSkill:'melee', reqLv:14, reqWep:'axe', sta:18, h:1.30, mult:1.50, bleed:0.9, type:'atk', desc:'Rìu: 150% ST, gây Chảy máu sâu.' },
-  { id:'m15', name:'Đập vỡ xương', group:'Cận chiến', reqSkill:'melee', reqLv:5, reqWep:'mace', sta:16, h:1.35, mult:1.35, penAdd:0.65, stun:0.35, type:'atk', desc:'Chùy/Búa: Xuyên 65% giáp, dễ Gãy xương & Choáng.' },
-  { id:'m16', name:'Chấn động nội tạng', group:'Cận chiến', reqSkill:'melee', reqLv:15, reqWep:'mace', sta:22, h:1.50, mult:1.60, penAdd:0.6, avPush:25, type:'atk', desc:'Chùy/Búa: 160% ST, đẩy AV địch lùi +25.' },
-  { id:'m17', name:'Đâm giữ khoảng cách', group:'Cận chiến', reqSkill:'melee', reqLv:5, reqWep:'spear', sta:11, h:0.95, mult:1.15, pushRow:true, type:'atk', desc:'Giáo: 115% ST, đẩy địch lùi 1 Hàng.' },
-  { id:'m18', name:'Liên hoàn thương ảnh', group:'Cận chiến', reqSkill:'melee', reqLv:14, reqWep:'spear', sta:18, h:1.15, mult:0.85, hits:2, acc:15, type:'atk', desc:'Giáo: 2 nhát x 85% ST, +15% CX.' },
-  { id:'m19', name:'Khóa khớp đoạt thế', group:'Cận chiến', reqSkill:'melee', reqLv:6, reqWep:'fist,any', sta:10, h:0.80, mult:0.85, weaken:true, type:'atk', desc:'Quyền: 85% ST, giảm 30% ST đòn kế của địch.' },
-  { id:'m20', name:'Loạn đả phá khí', group:'Cận chiến', reqSkill:'melee', reqLv:15, reqWep:'fist', sta:16, h:0.85, mult:0.45, hits:4, drainSta:12, type:'atk', desc:'Quyền: 4 nhát x 45% ST, rút STA địch.' },
-  // Nhóm C: 5 chiêu tầm xa
-  { id:'m21', name:'Bắn nhanh', group:'Tầm xa', reqSkill:'ranged', reqLv:1, reqWep:'bow', sta:8, h:0.80, mult:0.95, ammo:1, type:'atk', desc:'Cung (1 Tên): 95% ST, hồi lượt cực nhanh.' },
-  { id:'m22', name:'Kéo căng ngắm điểm yếu', group:'Tầm xa', reqSkill:'ranged', reqLv:8, reqWep:'bow', sta:16, h:1.25, mult:1.65, ammo:1, noAimPen:true, type:'atk', desc:'Cung (1 Tên): 165% ST, bỏ phạt CX khi ngắm.' },
-  { id:'m23', name:'Mưa tên ghim chân', group:'Tầm xa', reqSkill:'ranged', reqLv:16, reqWep:'bow', sta:20, h:1.20, mult:0.80, ammo:3, aoeAll:true, slow:true, type:'atk', desc:'Cung (3 Tên): 80% ST toàn địch, giảm 25% SPD.' },
-  { id:'m24', name:'Bắn nỏ xuyên giáp', group:'Tầm xa', reqSkill:'ranged', reqLv:1, reqWep:'crossbow', sta:6, h:0.95, mult:1.85, penAdd:0.60, needLoaded:true, type:'atk', desc:'Nỏ (đã nạp): 185% ST, xuyên 60% giáp.' },
-  { id:'m25', name:'Nạp nỏ nhanh', group:'Tầm xa', reqSkill:'ranged', reqLv:1, reqWep:'crossbow', sta:10, h:1.20, type:'self', eff:'reload_xbow', desc:'Nạp 1 Nỏ tiễn vào Nỏ nặng (+15% Né khi nạp).' },
-  // Nhóm D: 6 chiêu phòng ngự & cơ động
-  { id:'m26', name:'Giơ khiên cố thủ', group:'Phòng ngự', reqSkill:'defense', reqLv:1, reqWep:'shield', sta:9, h:0.85, type:'buff', eff:'shield_wall', desc:'Cần Khiên: -65% ST vật lý, che chắn đồng đội sau.' },
-  { id:'m27', name:'Đập khiên ngắt chiêu', group:'Phòng ngự', reqSkill:'defense', reqLv:8, reqWep:'shield', sta:12, h:0.95, mult:0.90, stun:0.65, type:'atk', desc:'Cần Khiên: Gây Choáng & ngắt địch tích lực.' },
-  { id:'m28', name:'Phản đòn hoàn hảo', group:'Phòng ngự', reqSkill:'defense', reqLv:10, reqWep:'any', sta:12, h:0.90, type:'buff', eff:'parry', desc:'Canh phản công: chặn 90% ST cận chiến & phản chém 130%.' },
-  { id:'m29', name:'Lăn né thoát vây', group:'Cơ động', reqSkill:'dodge', reqLv:8, reqWep:'any', sta:12, h:0.70, type:'move', eff:'dodge_roll', desc:'Đổi 1 Hàng + tăng 40% Né đến lượt sau.' },
-  { id:'m30', name:'Bộ pháp chớp nhoáng', group:'Cơ động', reqSkill:'speed', reqLv:12, reqWep:'any', sta:14, h:0.55, type:'buff', eff:'haste', desc:'+35% SPD trong 2 lượt & lao lên Tiền tuyến.' },
-  { id:'m31', name:'Đọc vị sơ hở', group:'Cơ động', reqSkill:'perception', reqLv:8, reqWep:'any', sta:6, h:0.65, type:'debuff', eff:'expose', desc:'Soi toàn bộ giáp địch, đánh dấu Sơ hở (+30% ST nhận).' },
-  // Nhóm E: 9 chiêu Khí kình & Đời sống thực chiến
-  { id:'m32', name:'Tụ khí cường hóa lưỡi', group:'Khí kình', reqSkill:'qi', reqLv:5, reqWep:'any', sta:14, h:0.80, type:'buff', eff:'qi_blade', desc:'3 lượt: đòn đánh +35% ST Khí kình xuyên giáp.' },
-  { id:'m33', name:'Chấn kình tầm trung', group:'Khí kình', reqSkill:'qi', reqLv:10, reqWep:'any', sta:18, h:1.05, mult:1.40, isQi:true, pushRow:true, type:'atk', desc:'Bắn luồng Khí kình tầm trung-xa, đẩy lùi địch.' },
-  { id:'m34', name:'Hộ thể cương khí', group:'Khí kình', reqSkill:'qi', reqLv:15, reqWep:'any', sta:20, h:0.95, type:'buff', eff:'qi_shield', desc:'Tạo khiên khí hấp thụ sát thương & giảm 40% thương tật.' },
-  { id:'m35', name:'Chiến Ca khích lệ', group:'Đời sống', reqSkill:'singing', reqLv:6, reqWep:'any', sta:10, h:0.90, type:'team', eff:'war_song', desc:'Toàn đội 1+1+1 hồi +15 STA & +20% Chính xác.' },
-  { id:'m36', name:'Khúc nhạc rối loạn', group:'Đời sống', reqSkill:'singing', reqLv:14, reqWep:'any', sta:14, h:1.00, type:'debuff_all', eff:'discord', desc:'Toàn địch -20% CX & đẩy AV lùi +15.' },
-  { id:'m37', name:'Kích hoạt Cơ quan ẩn', group:'Đời sống', reqSkill:'smithing', reqLv:12, reqWep:'any', sta:5, h:0.55, type:'debuff', eff:'hidden_mech', desc:'Cần vũ khí có Cơ quan ẩn: gây Mù & Độc nặng (1 lần/trận).' },
-  { id:'m38', name:'Bột cầm máu & Kích lực', group:'Đời sống', reqSkill:'alchemy', reqLv:10, reqWep:'any', sta:8, h:0.85, type:'self', eff:'alch_burst', desc:'Xóa Chảy máu, hồi HP & bỏ qua phạt thương tật 3 lượt.' },
-  { id:'m39', name:'Hiệu lệnh Hợp kích', group:'Đời sống', reqSkill:'trade', reqLv:10, reqWep:'any', sta:10, h:0.85, type:'team', eff:'command_ally', desc:'Kéo lượt Đồng Hành/Thú cưng lên ngay lập tức (AV=0) & +25% ST.' },
-  { id:'m40', name:'Ném mồi đánh lạc hướng', group:'Đời sống', reqSkill:'survival', reqLv:8, reqWep:'any', sta:7, h:0.70, type:'debuff', eff:'distract', desc:'Giảm 40% Né của địch & +30% tỷ lệ Rút lui.' },
-  // Nhóm F: 16 Chiêu Thức Cao Cấp & Tuyệt Kỹ (m41 - m56)
-  { id:'m41', name:'Ảnh Sát Xuyên Tim', group:'Cận chiến', reqSkill:'melee', reqLv:22, reqWep:'dagger', sta:18, h:0.85, mult:0.95, hits:2, bleed:0.85, critUnarm:2.5, type:'atk', desc:'Dao găm: 2 nhát x 95% ST, x2.5 chí mạng hở giáp, Chảy máu sâu.' },
-  { id:'m42', name:'Kiếm Khí Hoành Không', group:'Cận chiến', reqSkill:'melee', reqLv:22, reqWep:'sword', sta:18, h:1.00, mult:1.55, penAdd:0.40, type:'atk', desc:'Kiếm đơn: Chém luồng kiếm khí 155% ST, xuyên 40% giáp.' },
-  { id:'m43', name:'Bá Vương Trảm', group:'Cận chiến', reqSkill:'melee', reqLv:24, reqWep:'greatsword', sta:26, h:1.50, mult:2.40, poise:120, stun:0.45, type:'atk', desc:'Đại kiếm: 240% ST cực đại, phá thế & 45% Choáng.' },
-  { id:'m44', name:'Lốc Xoáy Rìu Chiến', group:'Cận chiến', reqSkill:'melee', reqLv:22, reqWep:'axe', sta:22, h:1.30, mult:1.35, aoeRow:0, bleed:0.75, type:'atk', desc:'Rìu: 135% ST toàn bộ Tiền tuyến địch, 75% Chảy máu.' },
-  { id:'m45', name:'Địa Chấn Liệt Phách', group:'Cận chiến', reqSkill:'melee', reqLv:24, reqWep:'mace', sta:25, h:1.45, mult:1.50, aoeRow:0, avPush:20, stun:0.40, penAdd:0.50, type:'atk', desc:'Chùy/Búa: 150% ST toàn Tiền tuyến, xuyên 50% giáp, đẩy AV +20 & Choáng.' },
-  { id:'m46', name:'Long Thương Phá Trận', group:'Cận chiến', reqSkill:'melee', reqLv:22, reqWep:'spear', sta:20, h:1.10, mult:1.85, penAdd:0.50, pushRow:true, type:'atk', desc:'Giáo: 185% ST, xuyên 50% giáp & đẩy lùi địch 1 hàng.' },
-  { id:'m47', name:'Bát Cực Liên Hoàn Quyền', group:'Cận chiến', reqSkill:'melee', reqLv:22, reqWep:'fist', sta:20, h:0.95, mult:0.48, hits:5, drainSta:18, weaken:true, type:'atk', desc:'Quyền: 5 nhát x 48% ST, rút STA & làm suy yếu địch.' },
-  { id:'m48', name:'Lưu Tinh Liên Tiễn', group:'Tầm xa', reqSkill:'ranged', reqLv:24, reqWep:'bow', sta:20, h:1.05, mult:1.25, hits:2, ammo:2, acc:15, noAimPen:true, type:'atk', desc:'Cung (2 Tên): 2 phát x 125% ST, +15% CX, bỏ phạt ngắm.' },
-  { id:'m49', name:'Phá Thành Nỏ Tiễn', group:'Tầm xa', reqSkill:'ranged', reqLv:22, reqWep:'crossbow', sta:12, h:1.10, mult:2.35, penAdd:0.75, avPush:30, needLoaded:true, type:'atk', desc:'Nỏ (đã nạp): 235% ST, xuyên 75% giáp & đẩy AV địch +30.' },
-  { id:'m50', name:'Thiên Lôi Cửu Thiên', group:'Khí kình', reqSkill:'qi', reqLv:22, reqWep:'any', sta:26, h:1.25, mult:1.45, isQi:true, aoeAll:true, stun:0.30, type:'atk', desc:'Khí kình: Giáng sét 145% ST toàn bộ kẻ địch, 30% Choáng.' },
-  { id:'m51', name:'Hỏa Long Phần Thiên', group:'Khí kình', reqSkill:'qi', reqLv:26, reqWep:'any', sta:28, h:1.30, mult:2.10, isQi:true, penAdd:0.60, bleed:0.90, type:'atk', desc:'Khí kình: 210% ST lửa xuyên 60% giáp & thiêu đốt dữ dội.' },
-  { id:'m52', name:'Hàn Băng Phong Ấn', group:'Khí kình', reqSkill:'qi', reqLv:20, reqWep:'any', sta:22, h:1.10, mult:1.30, isQi:true, aoeAll:true, slow:true, avPush:15, type:'atk', desc:'Khí kình: 130% ST toàn địch, giảm 25% SPD & đẩy AV +15.' },
-  { id:'m53', name:'Bất Diệt Kim Chung', group:'Phòng ngự', reqSkill:'defense', reqLv:22, reqWep:'any', sta:16, h:0.90, type:'buff', eff:'golden_bell', desc:'Giảm 65% ST nhận, hồi +20 HP & +15 STA, miễn nhiễm thương tật 2 lượt.' },
-  { id:'m54', name:'Huyết Chiến Cuồng Nộ', group:'Cơ động', reqSkill:'toughness', reqLv:20, reqWep:'any', sta:10, h:0.60, type:'buff', eff:'berserk', desc:'Tự đốt 8% HP để nhận +45% Sát thương trong 3 lượt.' },
-  { id:'m55', name:'Độc Vụ Mê Tung', group:'Đời sống', reqSkill:'alchemy', reqLv:20, reqWep:'any', sta:16, h:0.90, type:'debuff_all', eff:'poison_mist', desc:'Giả kim: Tung sương độc toàn bộ kẻ địch (Trúng độc 3 lượt + Mù 1 lượt).' },
-  { id:'m56', name:'Thiên Âm Trấn Hồn Khúc', group:'Đời sống', reqSkill:'singing', reqLv:22, reqWep:'any', sta:18, h:0.95, type:'team', eff:'celestial_song', desc:'Ca hát: Toàn đội hồi +25 HP, +20 STA & cường hóa đồng đội (+25% ST).' },
-  // Nhóm G: 10 Chiêu Pháp Thuật & Khắc Chế PvP (m57 - m66)
-  { id:'m57', name:'Hỏa Cầu Bùng Nổ', group:'Khí kình', reqSkill:'qi', reqLv:3, reqWep:'any', sta:12, h:0.90, mult:1.25, isQi:true, bleed:0.55, type:'atk', desc:'Pháp thuật: Phóng hỏa cầu 125% ST Phép, 55% Thiêu đốt.' },
-  { id:'m58', name:'Tiễn Hàn Băng', group:'Khí kình', reqSkill:'qi', reqLv:4, reqWep:'any', sta:12, h:0.85, mult:1.15, isQi:true, slow:true, avPush:12, type:'atk', desc:'Pháp thuật: 115% ST Băng, giảm 25% SPD & đẩy AV địch +12.' },
-  { id:'m59', name:'Khóa Phép Câm Lặng', group:'Khí kình', reqSkill:'qi', reqLv:8, reqWep:'any', sta:15, h:0.80, mult:0.90, isQi:true, silence:2, weaken:true, type:'atk', desc:'Khắc chế PvP: 90% ST Phép, Câm Lặng 2 lượt & giảm 30% ST đòn kế của địch!' },
-  { id:'m60', name:'Gương Phản Phép', group:'Khí kình', reqSkill:'qi', reqLv:10, reqWep:'any', sta:14, h:0.80, isQi:true, type:'buff', eff:'spell_mirror', desc:'Khắc chế PvP: Chặn 55% ST nhận, phản lại 70% ST lên kẻ đánh & hồi +10 STA!' },
-  { id:'m61', name:'Hút Linh Đoạt Khí', group:'Khí kình', reqSkill:'qi', reqLv:12, reqWep:'any', sta:14, h:0.95, mult:1.20, isQi:true, penAdd:0.45, drainSta:18, leechRatio:0.35, type:'atk', desc:'Pháp thuật: 120% ST xuyên 45% giáp, hút 35% ST thành HP & đoạt 18 STA địch!' },
-  { id:'m62', name:'Băng Tường Phong Tỏa', group:'Khí kình', reqSkill:'qi', reqLv:14, reqWep:'any', sta:20, h:1.10, mult:1.00, isQi:true, aoeAll:true, stun:0.45, avPush:18, type:'atk', desc:'Pháp thuật AoE: 100% ST toàn địch, 45% Đóng Băng (Choáng) & đẩy AV +18!' },
-  { id:'m63', name:'Lôi Liên Xích', group:'Khí kình', reqSkill:'qi', reqLv:16, reqWep:'any', sta:20, h:1.05, mult:0.65, hits:3, isQi:true, penAdd:0.50, type:'atk', desc:'Pháp thuật: Giật 3 tia sét x 65% ST Phép, xuyên 50% giáp!' },
-  { id:'m64', name:'Thánh Quang Tịnh Hóa', group:'Khí kình', reqSkill:'qi', reqLv:15, reqWep:'any', sta:16, h:0.85, isQi:true, type:'team', eff:'holy_cleanse', desc:'Pháp thuật hỗ trợ: Xóa Độc/Chảy máu/Câm lặng & hồi +35 HP cho toàn đội!' },
-  { id:'m65', name:'Huyễn Ảnh Dịch Chuyển', group:'Khí kình', reqSkill:'qi', reqLv:18, reqWep:'any', sta:14, h:0.55, isQi:true, type:'move', eff:'arcane_blink', desc:'Cơ động PvP: Dịch chuyển hàng cực nhanh (H0.55), +45% Né & +25% Chí mạng đòn kế!' },
-  { id:'m66', name:'Hắc Ám Phệ Hồn Trận', group:'Khí kình', reqSkill:'qi', reqLv:25, reqWep:'any', sta:26, h:1.25, mult:1.75, isQi:true, aoeAll:true, penAdd:0.65, leechRatio:0.20, exposeAll:true, type:'atk', desc:'Tuyệt Học Ma Pháp: 175% ST toàn địch xuyên 65% giáp, Sơ Hở toàn địch & hút 20% HP!' }
+  { id:'m01', name:'Đánh Thường',       group:'Cơ bản',     skillSource:'basic', reqSkill:null, reqLv:1, reqWep:'any', sta:0, h:1.00, tu:100, spGain:1, spCost:0, mult:1.00, type:'atk',  desc:'Gây 100% Công · +1 SP · 100 TU.' },
+  { id:'m02', name:'Đòn Mạnh',          group:'Cơ bản',     skillSource:'basic', reqSkill:null, reqLv:1, reqWep:'any', sta:0, h:1.50, tu:150, spGain:0, spCost:2, mult:1.50, type:'atk',  desc:'Gây 150% Công · -2 SP · 150 TU.' },
+  { id:'m03', name:'Bắn Thường',        group:'Cung',       skillSource:'basic', reqSkill:null, reqLv:1, reqWep:'any', needBow:true, sta:0, h:1.20, tu:120, spGain:1, spCost:0, mult:1.20, type:'atk',  desc:'Bắt buộc cầm Cung · Gây 120% Công · +1 SP · 120 TU.' },
+  { id:'m04', name:'Bắn Mạnh',          group:'Cung',       skillSource:'basic', reqSkill:null, reqLv:1, reqWep:'any', needBow:true, sta:0, h:2.00, tu:200, spGain:0, spCost:3, mult:1.70, type:'atk',  desc:'Bắt buộc cầm Cung · Gây 170% Công · -3 SP · 200 TU.' },
+  { id:'m05', name:'Quả Cầu Năng Lượng',group:'Pháp thuật', skillSource:'basic', reqSkill:null, reqLv:1, reqWep:'any', isQi:true,    sta:0, h:1.50, tu:150, spGain:1, spCost:0, mult:1.50, type:'atk',  desc:'Không cần Quyền trượng · Gây 150% Công (Phép) · +1 SP · 150 TU.' },
+  { id:'m06', name:'Tạo Khiên',         group:'Pháp thuật', skillSource:'basic', reqSkill:null, reqLv:1, reqWep:'any', isQi:true,    sta:0, h:1.80, tu:180, spGain:0, spCost:1, type:'buff', eff:'self_shield_25', desc:'Không cần Quyền trượng · Tạo lá chắn bản thân = 25% Max HP · -1 SP · 180 TU.' }
 ];
 
 const BINDING_VOWS = [
@@ -2690,6 +2624,10 @@ const CombatPixelStage = {
 
     drawList.forEach(({ u, isEnemy, pos }) => {
       if (isEnemy) this.hitBoxes.push({ uid: u.uid, x: pos.x * dpr, y: (pos.y - 24) * dpr, r: 34 * dpr });
+      // Slot Chỉ Huy 6v6: vẽ Pet đứng sát bên cạnh Main!
+      if (!isEnemy && u.isPlayer && combatState.commanderPet && combatState.commanderPet.hp > 0) {
+        this.drawPixelCharacter(ctx, combatState.commanderPet, pos.x - 34, pos.y + 8, false, false, false);
+      }
       this.drawPixelCharacter(ctx, u, pos.x, pos.y, isEnemy, combatState.activeUid === u.uid, isEnemy && combatState.targetUid === u.uid);
     });
 
@@ -5421,12 +5359,12 @@ function getEnemyMdef(en) {
 }
 
 function getMoveSpInfo(m) {
-  if (!m) return { cost: 0, gain: 0 };
-  if (['m01', 'm06', 'm21', 'm25'].includes(m.id)) return { cost: 0, gain: 1 };
-  if (m.id === 'm03' || m.id === 'm04' || m.id === 'm05') return { cost: 0, gain: 1 };
-  if (m.aoeAll || (m.mult && m.mult >= 1.9) || ['m50','m51','m52','m53','m56','m62','m66'].includes(m.id)) return { cost: 2, gain: 0 };
-  if (m.aoeRow === 0 || m.silence || m.eff === 'spell_mirror' || m.eff === 'holy_cleanse' || (m.mult && m.mult >= 1.35)) return { cost: 1, gain: 0 };
-  return { cost: 0, gain: 0 };
+  if (!m) return { cost: 0, gain: 0, tu: 100 };
+  return {
+    cost: Number(m.spCost) || 0,
+    gain: Number(m.spGain) || 0,
+    tu: Number(m.tu) || Math.round((m.h || 1) * 100)
+  };
 }
 
 function resolve10HitAttack({ rawTotal, dmgType = 'physical', defVal = 0, penPct = 0, typeDRPct = 0, genDRPct = 0, accBonus = 0, evaPct = 0, critRatePct = 8, critDmgBonusPct = 0, blockPct = 0, forceCrit = false, hitCount = 10, guaranteedCrit = false, trueDmgRatio = 0 }) {
@@ -5639,39 +5577,62 @@ function startCombat(enemyIds, extraOpts = {}) {
   const effMaxSta = getEffectiveMaxSta(p);
   const allies = [];
   syncPartyArrays();
+  const synInfo = (typeof getSquadSynergyInfo === 'function') ? getSquadSynergyInfo() : { distinctRoles: 0, bonusPct: 0, roleIds: [] };
+  const synMult = 1 + (synInfo.bonusPct || 0) / 100;
+  // Slot Chỉ Huy: Main + 1 Pet hợp nhất (Pet đứng cạnh Main, chia 70/30 ST, hành động ngay sau lượt Main)
+  const rawCmdPet = G.pet || (G.activePets && G.activePets[0]) || null;
+  let commanderPet = null;
+  if (rawCmdPet && rawCmdPet.hp > 0) {
+    const pMaxHp = Math.round((rawCmdPet.maxHp || 80) * synMult);
+    commanderPet = {
+      uid: 'cmd_pet', isPet: true, isCommanderPet: true, petRef: rawCmdPet,
+      name: rawCmdPet.name || 'Chiến Thú', row: 0,
+      hp: Math.min(pMaxHp, Math.round(rawCmdPet.hp * synMult)), maxHp: pMaxHp,
+      dmg: Math.round((rawCmdPet.dmg || 16) * synMult),
+      passiveText: rawCmdPet.passiveText || 'Nội tại Chủ–Pet: +8% Công & +10% Max HP cho Chủ Nhân',
+      buffs: {}
+    };
+  }
+  const petHpBonus = commanderPet ? Math.round(effMaxHp * 0.10) : 0;
+  const mainMaxHp = Math.round((effMaxHp + petHpBonus) * synMult);
   const initFury = (extraOpts.tower && (G.tower?.blessings || []).includes('tb_fury')) ? 100 : 0;
   allies.push({
     uid:'player', isPlayer:true, name:p.name, row:0,
-    hp:Math.max(1, Math.min(effMaxHp, p.hp)), maxHp:effMaxHp, sta:Math.min(effMaxSta, p.sta), maxSta:effMaxSta,
+    hp:Math.max(1, Math.min(mainMaxHp, p.hp + petHpBonus)), maxHp:mainMaxHp, sta:Math.min(effMaxSta, p.sta), maxSta:effMaxSta,
     av: Math.round(1000 / Math.max(5, getEffectiveStat(p, 'spd'))),
-    fury: initFury, stance:null, buffs:{}, justDodged:false, mechUsed:0
+    fury: initFury, stance:null, buffs:{}, justDodged:false, mechUsed:0,
+    synMult
   });
+
+  // 5 Slot Chiến Đấu: ưu tiên 5 Tướng Gacha trong G.battleSquad, bổ sung G.companions nếu còn chỗ
+  const squadUids = Array.isArray(G.battleSquad) ? G.battleSquad.filter(Boolean).slice(0, 5) : [];
+  squadUids.forEach((hUid, idx) => {
+    const inst = (G.heroBox || []).find(x => x.uid === hUid);
+    const def = inst && typeof V2_HERO_DB !== 'undefined' ? V2_HERO_DB.find(d => d.id === inst.heroId) : null;
+    if (!inst || !def) return;
+    const hMaxHp = Math.round(def.baseHp * synMult);
+    const hAtk = Math.round(def.baseAtk * synMult);
+    const roleRow = (def.role === 'tank' || def.role === 'fighter') ? 0 : (def.role === 'support' ? 2 : 1);
+    allies.push({
+      uid: 'v2hero_' + idx, isSlave: true, isV2Hero: true, heroInst: inst, heroDef: def,
+      name: `[${def.rarity}] ${def.name}`, role: def.role, row: roleRow,
+      hp: hMaxHp, maxHp: hMaxHp, sta: 80, maxSta: 80, dmg: hAtk, spd: def.spd || 22,
+      av: Math.round(1000 / Math.max(8, def.spd || 22)) + idx * 3,
+      stance: null, buffs: {}, synMult
+    });
+  });
+
   G.companions.forEach((comp, idx) => {
+    if (allies.length >= 6) return;
     if (comp && comp.hp > 0) {
       const cUid = 'comp_' + idx;
       comp._combatUid = cUid;
+      const cMaxHp = Math.round(comp.maxHp * synMult);
       allies.push({
         uid: cUid, isSlave: true, compIdx: idx, compRef: comp, name: comp.name, row: comp.isMage ? 1 : 0,
-        hp: comp.hp, maxHp: comp.maxHp, sta: comp.sta || 65, maxSta: comp.maxSta || 65,
+        hp: Math.min(cMaxHp, Math.round(comp.hp * synMult)), maxHp: cMaxHp, sta: comp.sta || 65, maxSta: comp.maxSta || 65,
         av: Math.round(1000 / Math.max(5, getEffectiveStat(comp, 'spd'))) + idx * 2,
-        stance: null, buffs: {}
-      });
-    }
-  });
-  G.activePets.forEach((pt, idx) => {
-    if (pt && pt.hp > 0) {
-      const boxRef = G.petBox?.find(x => x.id === pt.id);
-      if (boxRef && boxRef.injuredDays > 0 && !extraOpts.pvp && !extraOpts.tower && !extraOpts.worldBoss && !extraOpts.guildBoss) {
-        addLog(`⚠ Chiến thú Gacha [${pt.name}] đang Trọng thương (${boxRef.injuredDays} ngày) nên tạm nghỉ trận này!`, 'sys');
-        return;
-      }
-      const pUid = 'pet_' + idx;
-      pt._combatUid = pUid;
-      allies.push({
-        uid: pUid, isPet: true, petIdx: idx, petRefId: pt.id, petRef: pt, name: pt.name, row: pt.row || 0,
-        hp: pt.hp, maxHp: pt.maxHp, sta: 60, maxSta: 60,
-        av: Math.round(1000 / Math.max(8, Number(pt.spd) || 20)) + idx * 2,
-        stance: null, buffs: {}
+        stance: null, buffs: {}, synMult
       });
     }
   });
@@ -5691,7 +5652,7 @@ function startCombat(enemyIds, extraOpts = {}) {
       intent: null, buffs: {}
     }];
   } else {
-    const cappedIds = enemyIds.filter(id => ENEMIES_DB[id]).slice(0, 5);
+    const cappedIds = enemyIds.filter(id => ENEMIES_DB[id]).slice(0, 6);
     if (cappedIds.length === 0) return;
     enemies = cappedIds.map((eid, idx) => {
       const e = ENEMIES_DB[eid];
@@ -5709,7 +5670,9 @@ function startCombat(enemyIds, extraOpts = {}) {
 
   const weather = extraOpts.weather || (G.world.period === 2 && Math.random() < 0.45 ? WEATHER_TYPES[1] : pick(WEATHER_TYPES));
   combatState = {
-    allies: allies.slice(0, 5), enemies: enemies.slice(0, 5),
+    allies: allies.slice(0, 6), enemies: enemies.slice(0, 6),
+    commanderPet,
+    synergy: synInfo,
     targetUid: enemies[0].uid,
     aimZone: 'random',
     activeUid: null,
@@ -6232,7 +6195,12 @@ function executePlayerMove(slotIdx) {
       gainSkillExp('alchemy', 14, 1.2);
     } else {
       pu.stance = m.eff;
-      if (m.eff === 'haste') { pu.buffs.haste = 2; pu.row = 0; }
+      if (m.eff === 'self_shield_25') {
+        const shAmt = Math.max(10, Math.round(pu.maxHp * 0.25));
+        pu.buffs.qi_shield = (pu.buffs.qi_shield || 0) + shAmt;
+        addLog(`🛡 [${m.name}] Tạo lá chắn bản thân hấp thụ +${shAmt} sát thương (25% Max HP)!`, 'heal');
+        gainSkillExp('qi', 12, 1.0);
+      } else if (m.eff === 'haste') { pu.buffs.haste = 2; pu.row = 0; }
       if (m.eff === 'qi_blade') pu.buffs.qi_blade = 3;
       if (m.eff === 'qi_shield') pu.buffs.qi_shield = 30 + 2 * p.skills.qi.lv;
       if (m.eff === 'spell_mirror') {
@@ -6328,6 +6296,11 @@ function executePlayerMove(slotIdx) {
       gainSkillExp('survival', 12, 1.1);
     }
   } else if (m.type === 'atk' && target) {
+    // Luật v2.0: Kỹ năng Cung (Bắn Thường / Bắn Mạnh) cho phép lắp & bấm nhưng không cầm Cung sẽ gây 0 ST!
+    if (m.needBow && (!p.equip.main_hand || p.equip.main_hand.wepType !== 'bow')) {
+      addLog(`⚠ [${m.name}] Không trang bị Cung, không thể bắn! (0 sát thương)`, 'dmg');
+      toast('Không trang bị Cung, không thể bắn!', 'red');
+    } else {
     // Tiêu hao tên/nỏ
     if (m.ammo) {
       const aType = WEAPON_TYPES[p.equip.main_hand.wepType].ammo;
@@ -6561,6 +6534,7 @@ function executePlayerMove(slotIdx) {
     if (wep) wep.dur = Math.max(0, wep.dur - 1);
     const pressure = target.lv > p.skills[skId].lv ? 1.4 : 1.0;
     gainSkillExp(skId, 14, pu.hp < pu.maxHp * 0.35 ? 1.8 : pressure);
+    }
   }
 
   pu.justDodged = false;
@@ -6571,7 +6545,8 @@ function executePlayerMove(slotIdx) {
     addLog('⚡ [Liên Hoàn Chớp Nhoáng] Giảm 40% trễ lượt AV!', 'intel');
   }
   const fastTuMult = combatState.mutated?.fastTu ? 0.80 : 1.0;
-  pu.av = Math.round((1000 / spd) * hMult * quickMult * fastTuMult * (pu.buffs.exhausted ? 1.5 : 1.0));
+  pu.av = Math.round((spInf.tu || (100 * hMult)) * quickMult * fastTuMult * (pu.buffs.exhausted ? 1.5 : 1.0));
+  if (typeof triggerCommanderPetFollowUp === 'function') triggerCommanderPetFollowUp();
   if (pu.buffs.qi_blade > 0) pu.buffs.qi_blade--;
   if (pu.buffs.berserk > 0) pu.buffs.berserk--;
   if (pu.buffs.ignoreTrauma > 0) pu.buffs.ignoreTrauma--;
@@ -6958,9 +6933,20 @@ function runEnemyAI(en) {
     const abs = Math.min(target.buffs.qi_shield, dmg);
     target.buffs.qi_shield -= abs; dmg -= abs;
   }
-  target.hp = Math.max(0, target.hp - dmg);
+  // Luật Slot Chỉ Huy 6v6: Chia sát thương 70% Main / 30% Pet (nếu Pet còn HP > 0; Pet chết thì Main gánh 100%)
+  let petSharedDmg = 0;
+  if (target.isPlayer && dmg > 0 && combatState.commanderPet && combatState.commanderPet.hp > 0) {
+    petSharedDmg = Math.max(1, Math.round(dmg * 0.30));
+    const mainDmg = Math.max(0, dmg - petSharedDmg);
+    combatState.commanderPet.hp = Math.max(0, combatState.commanderPet.hp - petSharedDmg);
+    target.hp = Math.max(0, target.hp - mainDmg);
+    dmg = mainDmg;
+  } else {
+    target.hp = Math.max(0, target.hp - dmg);
+  }
   const typeTag = enDmgType === 'magic' ? 'Phép · MDEF' : 'Vật lý · PDEF';
-  addLog(`${en.name}${enemySpellTxt} đánh (${typeTag}:${zArm} · 10-Hit: ${res10.hitsLanded}/10 trúng${res10.hitsDodged>0?`, ${res10.hitsDodged} né`:''}) vào ${zone.name} của ${target.name} gây ${dmg} ST!`, dmg > 0 ? 'dmg' : 'heal');
+  const shareTxt = petSharedDmg > 0 ? ` [Slot Chỉ Huy: Main -${dmg} / Pet ${combatState.commanderPet.name} gánh -${petSharedDmg}${combatState.commanderPet.hp <= 0 ? ' (Pet gục!)' : ''}]` : '';
+  addLog(`${en.name}${enemySpellTxt} đánh (${typeTag}:${zArm} · 10-Hit: ${res10.hitsLanded}/10 trúng${res10.hitsDodged>0?`, ${res10.hitsDodged} né`:''}) vào ${zone.name} của ${target.name} gây ${dmg + petSharedDmg} ST!${shareTxt}`, (dmg + petSharedDmg) > 0 ? 'dmg' : 'heal');
   if (target.isPlayer && dmg > 0) {
     addFury(target, 16);
     if (target.stance === 'spell_mirror') {
@@ -7378,6 +7364,7 @@ function openModal(type, extra = null) {
   else if (type === 'career') { titleEl.textContent = '💼 Hệ Thống Việc Làm Full-Time, Lương & 8 Minigame'; renderCareerModal(bodyEl); }
   else if (type === 'guild_hall') { titleEl.textContent = '🏛 Hội Quán — Bang Hội Hoang Nguyên'; renderGuildHallModal(bodyEl); if (onlineState.loggedIn) loadGuildHallRealData(); }
   else if (type === 'harem') { titleEl.textContent = '🌸 Hậu Cung & Gia Viên — Xây Nhà · Nội Thất · Gacha Anime'; renderHaremModal(bodyEl); }
+  else if (type === 'hero_gacha_v2') { titleEl.textContent = '🎴 Triệu Hồi 5 Banner Tướng (6v6 · Pity 50/200 Không Reset)'; renderV2HeroGachaModal(bodyEl); }
   else if (type === 'friends') { titleEl.textContent = '🤝 Danh Bạ Bạn Hữu — Kết Bạn · Trò Chuyện · Tặng Quà'; renderFriendsModal(bodyEl); }
   else if (type === 'minigame') { titleEl.textContent = `🎮 Minigame Tương Tác — ${extra?.title || 'Nghề Nghiệp'}`; renderMinigameModal(bodyEl, extra); }
   else if (type === 'prologue') { titleEl.textContent = '📜 Khúc Dạo Đầu — Rạng Sáng 01/01/1500'; renderPrologueModal(bodyEl); }
@@ -8206,8 +8193,9 @@ function doForceBreakCap() {
 function renderPartyModal(el) {
   const p = G.player;
   const r = RACES[p.race];
-  el.innerHTML = `
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+  const v2SquadHtml = (typeof renderV2SquadPanelHtml === 'function') ? renderV2SquadPanelHtml() : '';
+  el.innerHTML = v2SquadHtml + `
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 mt-4 pt-3 border-t border-white/10">
       <!-- 1. Nhân vật chính -->
       <div class="gold-frame rounded-lg p-3 flex flex-col justify-between">
         <div>
@@ -8447,10 +8435,9 @@ function renderMovesModal(el) {
     return curWep && list.includes(curWep);
   };
 
-  const groups = ['all', 'unlocked', 'Cơ bản', 'Cận chiến', 'Tầm xa', 'Phòng ngự', 'Cơ động', 'Khí kình', 'Đời sống'];
+  const groups = ['all', 'Cơ bản', 'Cung', 'Pháp thuật'];
   const filtered = MOVES_40.filter(m => {
     if (movesFilterGroup === 'all') return true;
-    if (movesFilterGroup === 'unlocked') return isMoveUnlocked(m);
     return m.group === movesFilterGroup;
   });
 
@@ -11632,6 +11619,7 @@ function migrateSaveData(s) {
   if (typeof migrateCasino === 'function') migrateCasino(s);
   if (typeof migrateFriends === 'function') migrateFriends(s);
   if (typeof migrateHarem === 'function') migrateHarem(s);
+  if (typeof migrateV2System === 'function') migrateV2System(s);
   if (typeof s.starterChestOpened !== 'boolean') s.starterChestOpened = false;
   if (!Array.isArray(s.loreBoard.deduced)) s.loreBoard.deduced = [];
   if (!Array.isArray(s.activeBuffs)) s.activeBuffs = [];
@@ -20098,6 +20086,385 @@ async function claimStarterChestAndClose() {
   document.getElementById('gta-starter-chest-overlay')?.remove();
   saveToStorage();
   renderAll();
+}
+
+// ==================== 27. HỆ THỐNG v2.0: ĐỘI HÌNH 6v6 · 5 VỊ TRÍ · 5 BANNER POSTER · PITY 50/200 KHÔNG RESET ====================
+const V2_ROLES = {
+  tank:    { id:'tank',    name:'Đỡ Đòn',          icon:'🛡', color:'#38bdf8', desc:'Chống chịu, che chắn tiền tuyến' },
+  fighter: { id:'fighter', name:'Đấu Sĩ / Sát Thủ',icon:'⚔', color:'#f97316', desc:'Cận chiến bùng nổ & kết liễu' },
+  mage:    { id:'mage',    name:'Pháp Sư',         icon:'🔮', color:'#a855f7', desc:'Sát thương phép & khống chế' },
+  archer:  { id:'archer',  name:'Xạ Thủ',          icon:'🏹', color:'#10b981', desc:'Sát thương tầm xa chuẩn xác' },
+  support: { id:'support', name:'Hỗ Trợ',          icon:'✨', color:'#f472b6', desc:'Hồi máu, tạo khiên & tăng lực' }
+};
+
+const V2_RARITY_META = {
+  R:   { label:'R',   rate:60, slots:2, hasPassive:false, color:'#94a3b8', border:'border-slate-500/60',  bg:'from-slate-900 to-slate-950' },
+  S:   { label:'S',   rate:20, slots:3, hasPassive:true,  color:'#38bdf8', border:'border-sky-400/70',    bg:'from-sky-950/80 to-slate-950' },
+  SS:  { label:'SS',  rate:15, slots:4, hasPassive:true,  color:'#c084fc', border:'border-purple-400/80', bg:'from-purple-950/80 to-slate-950' },
+  SSS: { label:'SSS', rate:4,  slots:5, hasPassive:true,  color:'#fbbf24', border:'border-amber-400',     bg:'from-amber-950/85 to-slate-950' },
+  SSR: { label:'SSR', rate:1,  slots:6, hasPassive:true,  color:'#f43f5e', border:'border-rose-400',      bg:'from-rose-950/90 to-purple-950/80' }
+};
+
+const V2_HERO_DB = [
+  // ĐỠ ĐÒN (tank)
+  { id:'h_tank_r',   name:'Vệ Binh Khiên Sắt',    role:'tank',    rarity:'R',   releaseVersion:'2.0', baseHp:160, baseAtk:16, spd:16, passive:null, skills:['Đánh Thường','Tạo Khiên'] },
+  { id:'h_tank_s',   name:'Thiết Giáp Kỵ Sĩ',     role:'tank',    rarity:'S',   releaseVersion:'2.0', baseHp:205, baseAtk:20, spd:17, passive:'Giảm 10% sát thương vật lý nhận vào.', skills:['Đánh Thường','Đòn Mạnh','Tạo Khiên'] },
+  { id:'h_tank_ss',  name:'Huyền Vũ Trọng Vệ',    role:'tank',    rarity:'SS',  releaseVersion:'2.0', baseHp:260, baseAtk:25, spd:18, passive:'Khởi trận tự tạo Khiên = 20% Max HP.', skills:['Đánh Thường','Đòn Mạnh','Tạo Khiên','Thiết Bích Hộ Thân'] },
+  { id:'h_tank_sss', name:'Bất Hoại Chiến Thần',  role:'tank',    rarity:'SSS', releaseVersion:'2.0', baseHp:330, baseAtk:32, spd:19, passive:'Phản lại 18% sát thương cho kẻ tấn công.', skills:['Đánh Thường','Đòn Mạnh','Tạo Khiên','Thiết Bích Hộ Thân','Chấn Địa Hộ Chủ'] },
+  { id:'h_tank_ssr', name:'Thái Cổ Kim Cang Đế',  role:'tank',    rarity:'SSR', releaseVersion:'2.0', baseHp:420, baseAtk:40, spd:20, passive:'Miễn 1 lần tử vong & tạo Khiên toàn đội 15% Max HP.', skills:['Đánh Thường','Đòn Mạnh','Tạo Khiên','Thiết Bích Hộ Thân','Chấn Địa Hộ Chủ','Thiên Thuẫn Bất Diệt'] },
+  // ĐẤU SĨ / SÁT THỦ (fighter)
+  { id:'h_fgt_r',    name:'Lãng Khách Đao Phong', role:'fighter', rarity:'R',   releaseVersion:'2.0', baseHp:130, baseAtk:24, spd:22, passive:null, skills:['Đánh Thường','Đòn Mạnh'] },
+  { id:'h_fgt_s',    name:'Ảnh Bộ Thích Khách',  role:'fighter', rarity:'S',   releaseVersion:'2.0', baseHp:165, baseAtk:31, spd:24, passive:'+12% Chí mạng khi đánh mục tiêu dưới 50% HP.', skills:['Đánh Thường','Đòn Mạnh','Trảm Ảnh'] },
+  { id:'h_fgt_ss',   name:'Huyết Đao Cuồng Giả',  role:'fighter', rarity:'SS',  releaseVersion:'2.0', baseHp:210, baseAtk:40, spd:26, passive:'Hút 12% sát thương gây ra thành sinh mệnh.', skills:['Đánh Thường','Đòn Mạnh','Trảm Ảnh','Huyết Liên Trảm'] },
+  { id:'h_fgt_sss',  name:'Dạ Sát Quỷ Kiếm',      role:'fighter', rarity:'SSS', releaseVersion:'2.0', baseHp:265, baseAtk:52, spd:28, passive:'Xuyên 25% Giáp & hồi +1 SP khi hạ gục địch.', skills:['Đánh Thường','Đòn Mạnh','Trảm Ảnh','Huyết Liên Trảm','Ảnh Sát Tuyệt Mệnh'] },
+  { id:'h_fgt_ssr',  name:'Vô Ảnh Kiếm Thánh',    role:'fighter', rarity:'SSR', releaseVersion:'2.0', baseHp:335, baseAtk:68, spd:31, passive:'Đòn đầu mỗi trận chắc chắn Chí mạng x2.0 & +20% Công.', skills:['Đánh Thường','Đòn Mạnh','Trảm Ảnh','Huyết Liên Trảm','Ảnh Sát Tuyệt Mệnh','Thiên Ngoại Phi Tiên'] },
+  // PHÁP SƯ (mage)
+  { id:'h_mag_r',    name:'Học Đồ Ma Đạo',        role:'mage',    rarity:'R',   releaseVersion:'2.0', baseHp:115, baseAtk:25, spd:20, passive:null, skills:['Quả Cầu Năng Lượng','Tạo Khiên'] },
+  { id:'h_mag_s',    name:'Hỏa Ngục Thuật Sĩ',    role:'mage',    rarity:'S',   releaseVersion:'2.0', baseHp:145, baseAtk:33, spd:21, passive:'Chiêu phép có 35% gây Thiêu đốt 2 lượt.', skills:['Quả Cầu Năng Lượng','Tạo Khiên','Hỏa Cầu Bùng Nổ'] },
+  { id:'h_mag_ss',   name:'Hàn Băng Nữ Pháp',     role:'mage',    rarity:'SS',  releaseVersion:'2.0', baseHp:185, baseAtk:43, spd:23, passive:'Đẩy lùi +15 TU của địch mỗi khi tung chiêu phép.', skills:['Quả Cầu Năng Lượng','Tạo Khiên','Hỏa Cầu Bùng Nổ','Băng Phong Trận'] },
+  { id:'h_mag_sss',  name:'Lôi Đình Đại Pháp Sư', role:'mage',    rarity:'SSS', releaseVersion:'2.0', baseHp:235, baseAtk:56, spd:25, passive:'+20% Công Phép & xuyên 30% Kháng Phép.', skills:['Quả Cầu Năng Lượng','Tạo Khiên','Hỏa Cầu Bùng Nổ','Băng Phong Trận','Thiên Lôi Giáng Thế'] },
+  { id:'h_mag_ssr',  name:'Tinh Tú Ma Đế',        role:'mage',    rarity:'SSR', releaseVersion:'2.0', baseHp:295, baseAtk:72, spd:27, passive:'Mỗi lượt đội dùng SP tăng +6% Công Phép (cộng dồn 5 tầng).', skills:['Quả Cầu Năng Lượng','Tạo Khiên','Hỏa Cầu Bùng Nổ','Băng Phong Trận','Thiên Lôi Giáng Thế','Hắc Tinh Hủy Diệt'] },
+  // XẠ THỦ (archer)
+  { id:'h_arc_r',    name:'Thợ Săn Cung Gỗ',      role:'archer',  rarity:'R',   releaseVersion:'2.0', baseHp:118, baseAtk:24, spd:23, passive:null, skills:['Bắn Thường','Bắn Mạnh'] },
+  { id:'h_arc_s',    name:'Ưng Nhãn Cung Thủ',    role:'archer',  rarity:'S',   releaseVersion:'2.0', baseHp:150, baseAtk:32, spd:25, passive:'+15% Chính xác & +10% ST tầm xa.', skills:['Bắn Thường','Bắn Mạnh','Mũi Tên Xuyên Giáp'] },
+  { id:'h_arc_ss',   name:'Tinh Linh Thần Tiễn',  role:'archer',  rarity:'SS',  releaseVersion:'2.0', baseHp:190, baseAtk:42, spd:27, passive:'25% bắn bồi thêm 1 mũi tên 60% Công.', skills:['Bắn Thường','Bắn Mạnh','Mũi Tên Xuyên Giáp','Liên Tiễn Sương Mù'] },
+  { id:'h_arc_sss',  name:'Hỏa Phượng Xạ Thần',   role:'archer',  rarity:'SSS', releaseVersion:'2.0', baseHp:240, baseAtk:55, spd:29, passive:'Chí mạng bỏ qua 35% Giáp mục tiêu.', skills:['Bắn Thường','Bắn Mạnh','Mũi Tên Xuyên Giáp','Liên Tiễn Sương Mù','Phượng Hoàng Hỏa Tiễn'] },
+  { id:'h_arc_ssr',  name:'Thiên Cung Phá Nhật',  role:'archer',  rarity:'SSR', releaseVersion:'2.0', baseHp:305, baseAtk:70, spd:32, passive:'Giảm 15% TU cho toàn bộ chiêu Cung & +25% ST Chí mạng.', skills:['Bắn Thường','Bắn Mạnh','Mũi Tên Xuyên Giáp','Liên Tiễn Sương Mù','Phượng Hoàng Hỏa Tiễn','Cửu Nhật Xuyên Không'] },
+  // HỖ TRỢ (support)
+  { id:'h_sup_r',    name:'Tu Sĩ Ánh Sáng',       role:'support', rarity:'R',   releaseVersion:'2.0', baseHp:135, baseAtk:15, spd:20, passive:null, skills:['Đánh Thường','Tạo Khiên'] },
+  { id:'h_sup_s',    name:'Dược Sư Linh Tuyền',   role:'support', rarity:'S',   releaseVersion:'2.0', baseHp:170, baseAtk:19, spd:22, passive:'Mỗi lượt hồi 5% Max HP cho đồng minh thấp máu nhất.', skills:['Đánh Thường','Tạo Khiên','Linh Tuyền Trị Liệu'] },
+  { id:'h_sup_ss',   name:'Thánh Nữ Cầu Nguyện',  role:'support', rarity:'SS',  releaseVersion:'2.0', baseHp:215, baseAtk:24, spd:24, passive:'Tăng +1 SP khởi đầu trận & +10% Giáp toàn đội.', skills:['Đánh Thường','Tạo Khiên','Linh Tuyền Trị Liệu','Thánh Quang Gia Hộ'] },
+  { id:'h_sup_sss',  name:'Thiên Âm Nhạc Sư',     role:'support', rarity:'SSS', releaseVersion:'2.0', baseHp:270, baseAtk:30, spd:26, passive:'Tăng +12% Công & -10% TU cho toàn đội.', skills:['Đánh Thường','Tạo Khiên','Linh Tuyền Trị Liệu','Thánh Quang Gia Hộ','Khúc Nhạc Khải Hoàn'] },
+  { id:'h_sup_ssr',  name:'Nữ Thần Thời Không',   role:'support', rarity:'SSR', releaseVersion:'2.0', baseHp:340, baseAtk:38, spd:29, passive:'Hồi 10% HP toàn đội & kéo lượt Chỉ Huy lên nhanh hơn 20%.', skills:['Đánh Thường','Tạo Khiên','Linh Tuyền Trị Liệu','Thánh Quang Gia Hộ','Khúc Nhạc Khải Hoàn','Nghịch Chuyển Thời Không'] }
+];
+
+const V2_GACHA_BANNERS = [
+  { id:'banner_tank',    role:'tank',    name:'PHÁO ĐÀI BẤT HOẠI',    subtitle:'Banner Đỡ Đòn · Khiên Thần Hộ Thế',   featuredId:'h_tank_ssr', releaseVersion:'2.0', grad:'from-sky-950 via-slate-900 to-cyan-950',     accent:'#38bdf8' },
+  { id:'banner_fighter', role:'fighter', name:'KIẾM THÁNH VÔ ẢNH',    subtitle:'Banner Đấu Sĩ / Sát Thủ · Nhất Kích', featuredId:'h_fgt_ssr',  releaseVersion:'2.0', grad:'from-orange-950 via-slate-900 to-rose-950',  accent:'#f97316' },
+  { id:'banner_mage',    role:'mage',    name:'TINH TÚ MA ĐẾ',        subtitle:'Banner Pháp Sư · Diệt Thế Ma Pháp',   featuredId:'h_mag_ssr',  releaseVersion:'2.0', grad:'from-purple-950 via-slate-900 to-indigo-950',accent:'#a855f7' },
+  { id:'banner_archer',  role:'archer',  name:'THIÊN CUNG PHÁ NHẬT',  subtitle:'Banner Xạ Thủ · Bách Phát Bách Trúng',featuredId:'h_arc_ssr',  releaseVersion:'2.0', grad:'from-emerald-950 via-slate-900 to-teal-950', accent:'#10b981' },
+  { id:'banner_support', role:'support', name:'NỮ THẦN THỜI KHÔNG',   subtitle:'Banner Hỗ Trợ · Thánh Quang Bất Tử',  featuredId:'h_sup_ssr',  releaseVersion:'2.0', grad:'from-pink-950 via-slate-900 to-purple-950',  accent:'#f472b6' }
+];
+
+let v2ActiveBannerId = 'banner_fighter';
+let v2LastBannerPulls = [];
+
+function migrateV2System(s) {
+  if (!s || typeof s !== 'object') return;
+  if (!Array.isArray(s.heroBox)) s.heroBox = []; // Lưu toàn bộ tướng roll ra (giữ nguyên dupe!)
+  if (!Array.isArray(s.battleSquad)) s.battleSquad = [null, null, null, null, null];
+  while (s.battleSquad.length < 5) s.battleSquad.push(null);
+  s.battleSquad = s.battleSquad.slice(0, 5);
+  if (!Array.isArray(s.ownedSkills)) s.ownedSkills = ['m01','m02','m03','m04','m05','m06'];
+  ['m01','m02','m03','m04','m05','m06'].forEach(id => { if (!s.ownedSkills.includes(id)) s.ownedSkills.push(id); });
+  if (!s.commanderPetSkillId || !MOVES_40.some(m => m.id === s.commanderPetSkillId)) s.commanderPetSkillId = 'm01';
+  if (!s.gachaPity || typeof s.gachaPity !== 'object') s.gachaPity = {};
+  V2_GACHA_BANNERS.forEach(b => {
+    if (!s.gachaPity[b.id] || typeof s.gachaPity[b.id] !== 'object') {
+      s.gachaPity[b.id] = { pulls: 0 };
+    }
+    if (!Number.isFinite(Number(s.gachaPity[b.id].pulls))) s.gachaPity[b.id].pulls = 0;
+  });
+  // Chuẩn hóa bộ 6 chiêu của Main về bộ 6 skill cơ bản mới (xóa sạch id chiêu cũ m07..m66)
+  if (s.player) {
+    const validIds = new Set(MOVES_40.map(m => m.id));
+    if (!Array.isArray(s.player.loadout) || s.player.loadout.some(id => !validIds.has(id))) {
+      s.player.loadout = ['m01','m02','m03','m04','m05','m06'];
+    }
+  }
+}
+
+function getSquadSynergyInfo() {
+  if (!G) return { distinctRoles: 0, bonusPct: 0, roleIds: [] };
+  migrateV2System(G);
+  const roleSet = new Set();
+  (G.battleSquad || []).forEach(hUid => {
+    if (!hUid) return;
+    const inst = (G.heroBox || []).find(x => x.uid === hUid);
+    const def = inst && V2_HERO_DB.find(d => d.id === inst.heroId);
+    if (def && V2_ROLES[def.role]) roleSet.add(def.role);
+  });
+  const distinctRoles = roleSet.size;
+  return { distinctRoles, bonusPct: distinctRoles * 3, roleIds: Array.from(roleSet) };
+}
+
+function triggerCommanderPetFollowUp() {
+  if (!combatState || !combatState.commanderPet || combatState.commanderPet.hp <= 0) return;
+  const pet = combatState.commanderPet;
+  const pu = combatState.allies[0];
+  const target = combatState.enemies.find(e => e.uid === combatState.targetUid && e.hp > 0) || combatState.enemies.find(e => e.hp > 0);
+  if (!target) return;
+  const sk = MOVES_40.find(m => m.id === (G.commanderPetSkillId || 'm01')) || MOVES_40[0];
+
+  if (sk.eff === 'self_shield_25') {
+    const sh = Math.max(10, Math.round(pu.maxHp * 0.25));
+    pu.buffs.qi_shield = (pu.buffs.qi_shield || 0) + sh;
+    addLog(`🐾 [Combo Chủ–Pet · ${pet.name}] Thi triển [${sk.name}], tạo Khiên +${sh} cho Chủ Nhân!`, 'heal');
+  } else {
+    const raw = Math.max(6, Math.round((pet.dmg || 16) * (sk.mult || 1.0)));
+    target.hp = Math.max(0, target.hp - raw);
+    if (combatState.worldBoss && target.isWorldBoss) combatState.worldBoss.totalDmg += raw;
+    if (combatState.guildBoss && target.isGuildBoss) combatState.guildBoss.totalDmg += raw;
+    if (typeof CombatPixelStage !== 'undefined') CombatPixelStage.triggerAttack('cmd_pet', target.uid, sk.isQi ? 'void' : 'slash', `-${raw}`);
+    addLog(`🐾 [Combo Chủ–Pet · ${pet.name}] Đánh nối tiếp bằng [${sk.name}] lên ${target.name} gây ${raw} ST!`, 'loot');
+    if (target.hp <= 0 && typeof checkUnitDeath === 'function') checkUnitDeath(target);
+  }
+}
+
+function v2RollOneBanner(bannerId) {
+  migrateV2System(G);
+  const b = V2_GACHA_BANNERS.find(x => x.id === bannerId) || V2_GACHA_BANNERS[0];
+  const pityObj = G.gachaPity[b.id];
+  pityObj.pulls = (pityObj.pulls || 0) + 1;
+  const n = pityObj.pulls;
+
+  // Quy tắc Pity Độc Lập & KHÔNG RESET khi nổ sớm: mốc bội số 200 -> SSR, mốc bội số 50 -> SSS!
+  let rarity = 'R';
+  if (n % 200 === 0) {
+    rarity = 'SSR';
+  } else if (n % 50 === 0) {
+    rarity = 'SSS';
+  } else {
+    const r = Math.random() * 100;
+    if (r < 1) rarity = 'SSR';
+    else if (r < 5) rarity = 'SSS';
+    else if (r < 20) rarity = 'SS';
+    else if (r < 40) rarity = 'S';
+    else rarity = 'R';
+  }
+  const rolePool = V2_HERO_DB.filter(h => h.role === b.role && h.rarity === rarity);
+  const def = pick(rolePool) || V2_HERO_DB.find(h => h.role === b.role) || V2_HERO_DB[0];
+  const dupeCount = G.heroBox.filter(x => x.heroId === def.id).length;
+  const inst = {
+    uid: 'vh_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+    heroId: def.id,
+    obtainedAt: Date.now(),
+    stars: 1
+  };
+  // Giữ nguyên toàn bộ bản sao trùng trong kho tướng G.heroBox!
+  G.heroBox.push(inst);
+  return { inst, def, isDupe: dupeCount > 0, pullNum: n };
+}
+
+function v2BannerPull(bannerId, count = 1, useTicket = false) {
+  migrateV2System(G);
+  const costSilver = count === 10 ? 900 : 100;
+  if (useTicket) {
+    if ((G.gachaTickets || 0) < count) return toast(`Cần ${count} Vé Triệu Hồi!`, 'red');
+    G.gachaTickets -= count;
+  } else {
+    if (!spendSilver(costSilver)) return toast(`Cần ${costSilver} Bạc để quay x${count}!`, 'red');
+  }
+  const results = [];
+  for (let i = 0; i < count; i++) results.push(v2RollOneBanner(bannerId));
+  v2LastBannerPulls = results;
+  const hasTop = results.some(r => r.def.rarity === 'SSR' || r.def.rarity === 'SSS');
+  SFX.play(hasTop ? 'catch_legend' : 'casino_win');
+  toast(hasTop ? `✨ NỔ LỚN! Nhận tướng ${results.find(r=>r.def.rarity==='SSR'||r.def.rarity==='SSS').def.rarity} từ Banner!` : `🎴 Đã triệu hồi ${count} tướng vào Kho Tướng!`, hasTop ? 'green' : 'amber');
+  saveToStorage(); renderAll();
+  if (activeModal === 'hero_gacha_v2') renderV2HeroGachaModal(document.getElementById('modal-body'));
+}
+
+function v2AssignSquadSlot(slotIdx, heroUid) {
+  migrateV2System(G);
+  if (slotIdx < 0 || slotIdx >= 5) return;
+  if (heroUid) {
+    // Không xếp cùng 1 uid vào 2 slot (nhưng bản sao khác uid vẫn xếp trùng thoải mái!)
+    const prevIdx = G.battleSquad.indexOf(heroUid);
+    if (prevIdx >= 0 && prevIdx !== slotIdx) G.battleSquad[prevIdx] = null;
+  }
+  G.battleSquad[slotIdx] = heroUid || null;
+  saveToStorage(); renderAll();
+  if (activeModal === 'party') renderPartyModal(document.getElementById('modal-body'));
+}
+
+function v2SetPetSkill(skillId) {
+  migrateV2System(G);
+  if (!MOVES_40.some(m => m.id === skillId)) return;
+  G.commanderPetSkillId = skillId;
+  toast(`🐾 Đã lắp kỹ năng [${MOVES_40.find(m=>m.id===skillId).name}] cho Pet Chỉ Huy!`, 'green');
+  saveToStorage();
+  if (activeModal === 'party') renderPartyModal(document.getElementById('modal-body'));
+}
+
+function renderV2SquadPanelHtml() {
+  migrateV2System(G);
+  const syn = getSquadSynergyInfo();
+  const cmdPet = G.pet || (G.activePets && G.activePets[0]) || null;
+  const petSk = MOVES_40.find(m => m.id === G.commanderPetSkillId) || MOVES_40[0];
+  return `
+    <div class="gold-frame rounded-xl p-3.5 space-y-3 bg-gradient-to-b from-[#171324] to-[#0e0c16]">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="font-display font-bold text-base text-amber-200">⚔ ĐỘI HÌNH 6v6 — SLOT CHỈ HUY (MAIN + PET) & 5 TƯỚNG GACHA</div>
+          <div class="text-[11px] text-slate-300">Tự do xếp trùng vị trí · Mỗi loại vị trí khác nhau cộng <strong class="text-emerald-300">+3% Tổng Chỉ Số Toàn Đội</strong> (Tối đa +15%).</div>
+        </div>
+        <div class="px-3 py-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/50 text-xs font-mono text-emerald-200">
+          Cộng Hưởng: <strong>${syn.distinctRoles}/5 Vị trí → +${syn.bonusPct}% Chỉ Số</strong>
+        </div>
+      </div>
+
+      <!-- Thanh 5 Vị Trí đang kích hoạt -->
+      <div class="flex flex-wrap gap-1.5 text-[10.5px] font-mono">
+        ${Object.values(V2_ROLES).map(rl => {
+          const active = syn.roleIds.includes(rl.id);
+          return `<span class="px-2 py-0.5 rounded-full border ${active ? 'bg-emerald-950/60 text-emerald-200' : 'bg-black/40 text-slate-500 border-white/10'}" style="${active ? `border-color:${rl.color};color:${rl.color}` : ''}">${rl.icon} ${rl.name} ${active ? '✓' : ''}</span>`;
+        }).join('')}
+        <button onclick="openModal('hero_gacha_v2')" class="ml-auto px-3 py-0.5 rounded-full btn-primary text-[10.5px] font-bold">🎴 Quay 5 Banner Tướng</button>
+      </div>
+
+      <!-- Slot Chỉ Huy (Main + Pet) + 5 Slot Tướng -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+        <!-- SLOT 1: CHỈ HUY (MAIN + PET) -->
+        <div class="p-2.5 rounded-xl bg-amber-950/30 border-2 border-amber-400/70 space-y-2">
+          <div class="flex items-center justify-between text-[10px] font-mono text-amber-300 font-bold">
+            <span>👑 SLOT CHỈ HUY (BẮT BUỘC)</span>
+            <span>70% Main / 30% Pet</span>
+          </div>
+          <div class="text-xs font-bold text-amber-100">${esc(G.player.name)} + ${cmdPet ? `🐾 ${esc(cmdPet.name)}` : '<span class="text-slate-400">(Chưa có Pet)</span>'}</div>
+          <div class="text-[10px] text-slate-300">Pet đứng cạnh Main, gánh 30% ST & ra chiêu ngay sau lượt Main.</div>
+          <div class="pt-1 border-t border-amber-500/20">
+            <label class="text-[10px] font-mono text-sky-300 block mb-1">🔓 Skill Chủ Động của Pet (Tự do thay đổi):</label>
+            <select onchange="v2SetPetSkill(this.value)" class="w-full bg-[#0a0d14] border border-sky-500/40 rounded px-2 py-1 text-[11px] text-sky-100">
+              ${MOVES_40.map(m => `<option value="${m.id}" ${petSk.id===m.id?'selected':''}>${m.name} (${m.tu} TU · ${m.spCost>0?`-${m.spCost}SP`:`+${m.spGain}SP`})</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <!-- 5 SLOT TƯỚNG GACHA -->
+        ${G.battleSquad.map((hUid, idx) => {
+          const inst = hUid ? G.heroBox.find(x => x.uid === hUid) : null;
+          const def = inst ? V2_HERO_DB.find(d => d.id === inst.heroId) : null;
+          const rm = def ? V2_RARITY_META[def.rarity] : null;
+          const rl = def ? V2_ROLES[def.role] : null;
+          return `<div class="p-2.5 rounded-xl bg-[#0c0f18] border ${def ? rm.border : 'border-dashed border-white/15'} space-y-1.5">
+            <div class="flex items-center justify-between text-[10px] font-mono">
+              <span class="text-slate-400">SLOT TƯỚNG #${idx + 1}</span>
+              ${def ? `<span style="color:${rm.color}" class="font-bold">${def.rarity} · ${rl.icon} ${rl.name}</span>` : '<span class="text-slate-500">Trống</span>'}
+            </div>
+            <select onchange="v2AssignSquadSlot(${idx}, this.value)" class="w-full bg-[#080a10] border border-white/15 rounded px-2 py-1 text-[11px] text-slate-100">
+              <option value="">— Để trống —</option>
+              ${G.heroBox.map((bx, bi) => {
+                const bd = V2_HERO_DB.find(d => d.id === bx.heroId);
+                if (!bd) return '';
+                const brl = V2_ROLES[bd.role];
+                return `<option value="${bx.uid}" ${hUid===bx.uid?'selected':''}>[${bd.rarity}] ${bd.name} (${brl.name}) #${bi+1}</option>`;
+              }).join('')}
+            </select>
+            ${def ? `
+              <div class="text-[10px] font-mono text-emerald-300">HP ${def.baseHp} · Công ${def.baseAtk} · SPD ${def.spd}</div>
+              ${def.passive ? `<div class="text-[10px] text-amber-200/90 leading-snug">✦ Nội tại: ${esc(def.passive)}</div>` : '<div class="text-[10px] text-slate-500">Bậc R: Không có Nội tại</div>'}
+              <div class="flex flex-wrap gap-1 pt-0.5">
+                ${def.skills.map(sn => `<span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[9.5px] text-slate-300">🔒 ${esc(sn)}</span>`).join('')}
+              </div>` : '<div class="text-[10px] text-slate-500 pt-1">Chọn tướng từ Kho Tướng (Quay tại 5 Banner Gacha).</div>'}
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+}
+
+function renderV2HeroGachaModal(el) {
+  migrateV2System(G);
+  const b = V2_GACHA_BANNERS.find(x => x.id === v2ActiveBannerId) || V2_GACHA_BANNERS[0];
+  const rl = V2_ROLES[b.role];
+  const feat = V2_HERO_DB.find(h => h.id === b.featuredId) || V2_HERO_DB[0];
+  const pulls = G.gachaPity[b.id]?.pulls || 0;
+  const toSSS = 50 - (pulls % 50);
+  const toSSR = 200 - (pulls % 200);
+  const bannerPool = V2_HERO_DB.filter(h => h.role === b.role);
+
+  el.innerHTML = `
+    <div class="space-y-3">
+      <!-- Chọn 1 trong 5 Banner Poster độc lập -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        ${V2_GACHA_BANNERS.map(bn => {
+          const br = V2_ROLES[bn.role];
+          const bp = G.gachaPity[bn.id]?.pulls || 0;
+          const active = bn.id === b.id;
+          return `<button onclick="v2ActiveBannerId='${bn.id}';renderV2HeroGachaModal(document.getElementById('modal-body'))"
+            class="p-2 rounded-xl border-2 text-left transition bg-gradient-to-br ${bn.grad} ${active ? 'scale-[1.02] shadow-lg' : 'opacity-75 hover:opacity-100'}"
+            style="border-color:${active ? bn.accent : 'rgba(255,255,255,0.12)'}">
+            <div class="flex items-center justify-between text-xs font-bold" style="color:${bn.accent}">
+              <span>${br.icon} ${br.name}</span>
+              <span class="text-[9px] font-mono text-slate-300">v${bn.releaseVersion}</span>
+            </div>
+            <div class="text-[10px] text-slate-200 font-semibold truncate mt-0.5">${bn.name}</div>
+            <div class="text-[9.5px] font-mono text-slate-400 mt-0.5">Đã quay: ${bp}</div>
+          </button>`;
+        }).join('')}
+      </div>
+
+      <!-- Khung Poster Banner nghệ thuật (The Battle Cats / Modern Gacha Style) -->
+      <div class="relative rounded-2xl border-2 p-5 bg-gradient-to-br ${b.grad} overflow-hidden space-y-4" style="border-color:${b.accent};box-shadow:0 0 40px ${b.accent}33">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="space-y-1">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/55 border text-[10px] font-mono font-bold" style="border-color:${b.accent};color:${b.accent}">
+              <span>${rl.icon} BANNER ${rl.name.toUpperCase()}</span><span>·</span><span>META v${b.releaseVersion}</span>
+            </div>
+            <h3 class="font-display font-extrabold text-2xl text-white tracking-wide">${b.name}</h3>
+            <div class="text-xs text-slate-300">${b.subtitle}</div>
+            <div class="text-xs text-rose-300 font-semibold pt-1">★ Tướng SSR Đại Diện: <strong>${esc(feat.name)}</strong> (6 Skill khóa cố định + Nội tại)</div>
+            <div class="text-[11px] text-amber-200/90 italic">"${esc(feat.passive)}"</div>
+          </div>
+          <div class="bg-black/55 border border-white/15 rounded-xl p-3 text-right font-mono text-xs space-y-1 shrink-0">
+            <div class="text-amber-300">💰 ${G.player.silver.toLocaleString()} Bạc · 🎟 ${G.gachaTickets || 0} Vé</div>
+            <div class="text-slate-300">Lượt quay Banner này: <strong class="text-white">${pulls}</strong></div>
+            <div class="text-amber-300">Bảo hiểm SSS (Mốc 50): còn <strong>${toSSS}</strong> lượt</div>
+            <div class="text-rose-400">Bảo hiểm SSR (Mốc 200): còn <strong>${toSSR}</strong> lượt</div>
+            <div class="text-[9.5px] text-emerald-300">✓ Pity độc lập & KHÔNG reset khi nổ sớm!</div>
+          </div>
+        </div>
+
+        <!-- Tỉ lệ & Nút Quay -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+          <div class="text-[10.5px] font-mono text-slate-300">
+            Tỷ lệ: <span class="text-rose-400 font-bold">SSR 1% (6 Skill)</span> · <span class="text-amber-300 font-bold">SSS 4% (5 Skill)</span> · <span class="text-purple-300">SS 15% (4 Skill)</span> · <span class="text-sky-300">S 20% (3 Skill)</span> · <span class="text-slate-400">R 60% (2 Skill)</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="v2BannerPull('${b.id}',1,false)" class="btn-primary px-4 py-2 rounded-xl text-xs font-extrabold">Quay x1 (100B)</button>
+            <button onclick="v2BannerPull('${b.id}',10,false)" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 text-slate-950 text-xs font-extrabold">Quay x10 (900B)</button>
+            <button onclick="v2BannerPull('${b.id}',1,true)" class="btn-act px-3 py-2 rounded-xl text-xs text-purple-300 font-bold">🎟 Dùng 1 Vé</button>
+          </div>
+        </div>
+      </div>
+
+      ${v2LastBannerPulls.length > 0 ? `
+        <div class="panel rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-bold text-amber-300 uppercase">🎉 Kết Quả Triệu Hồi Vừa Rồi (Kho Tướng hiện có ${G.heroBox.length} tướng · giữ nguyên bản sao trùng)</div>
+            <button onclick="openModal('party')" class="text-xs text-sky-300 hover:underline font-semibold">Xếp Đội Hình 6v6 →</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[220px] overflow-y-auto pr-1">
+            ${v2LastBannerPulls.map(({ def, isDupe, pullNum }) => {
+              const rm = V2_RARITY_META[def.rarity];
+              const br = V2_ROLES[def.role];
+              return `<div class="p-2.5 rounded-xl border bg-gradient-to-br ${rm.bg} ${rm.border} space-y-1">
+                <div class="flex items-center justify-between text-[10px] font-mono">
+                  <span style="color:${rm.color}" class="font-extrabold">[${def.rarity}] ${br.icon} ${br.name}</span>
+                  <span class="text-slate-400">#${pullNum} ${isDupe ? '· Bản sao (Đã lưu)' : '· NEW!'}</span>
+                </div>
+                <div class="font-bold text-xs text-white">${esc(def.name)}</div>
+                <div class="text-[10px] text-slate-300">${def.skills.length} Skill khóa cứng · ${def.passive ? 'Có Nội tại' : 'Không Nội tại'}</div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>` : ''}
+
+      <!-- Danh sách tướng trong Banner -->
+      <div class="panel rounded-xl p-3 space-y-1.5">
+        <div class="text-[11px] font-bold text-slate-300 uppercase">Danh sách tướng trong Banner ${rl.name}</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-1.5 text-[10.5px]">
+          ${bannerPool.map(h => {
+            const rm = V2_RARITY_META[h.rarity];
+            return `<div class="p-2 rounded-lg bg-[#0b0e16] border ${rm.border}">
+              <div class="font-mono font-bold" style="color:${rm.color}">${h.rarity} · ${h.skills.length} Skill</div>
+              <div class="font-bold text-slate-100 truncate">${esc(h.name)}</div>
+              <div class="text-[9.5px] text-slate-400">HP ${h.baseHp} · Công ${h.baseAtk}</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>`;
 }
 
 // Phím tắt ESC đóng Modal & Phím tắt M mở/đóng Bản Đồ Nhanh
