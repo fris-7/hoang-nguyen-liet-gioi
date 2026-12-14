@@ -3021,9 +3021,10 @@ const CombatPixelStage = {
     if ((!isEnemy && !u.isPet) || isStoryBossSprite) {
       const heroImg = this.getAnimeCharImage(u);
       if (heroImg) {
+        const isAtlasHero = !!(u.isV2Hero && u.heroDef && u.heroDef.atlasSrc && Number.isInteger(u.heroDef.atlasIdx));
         const isPixelRace = !isEnemy && (u.isPlayer || u.isWaifuSupport || (u.isV2Hero && u.heroDef && u.heroDef.avatar) || (!u.isWaifuSupport && !u.isV2Hero && u.race && RACES[u.race]));
         const drawH = isStoryBossSprite ? 104 : u.isPlayer ? 88 : u.isWaifuSupport ? 68 : isPixelRace ? 78 : 82;
-        const aspect = (heroImg.naturalWidth && heroImg.naturalHeight) ? (heroImg.naturalWidth / heroImg.naturalHeight) : (260 / 350);
+        const aspect = isAtlasHero ? 1 : ((heroImg.naturalWidth && heroImg.naturalHeight) ? (heroImg.naturalWidth / heroImg.naturalHeight) : (260 / 350));
         const drawW = Math.round(drawH * aspect);
         const startX = Math.round(x - drawW / 2);
         const startY = Math.round(y - drawH + 8 + bob);
@@ -3040,8 +3041,12 @@ const CombatPixelStage = {
         const pSkin = (u.isPlayer && typeof getEquippedSkinObj === 'function') ? getEquippedSkinObj() : null;
         if (isHitFlash) ctx.filter = 'brightness(2.6) saturate(0.2)';
         else if (pSkin && pSkin.canvasFilter) ctx.filter = pSkin.canvasFilter;
-        else if (u.isV2Hero && u.heroDef && u.heroDef.spriteFilter) ctx.filter = u.heroDef.spriteFilter;
-        ctx.drawImage(heroImg, startX, startY, drawW, drawH);
+        if (isAtlasHero) {
+          const aCol = u.heroDef.atlasIdx % 5, aRow = Math.floor(u.heroDef.atlasIdx / 5);
+          ctx.drawImage(heroImg, aCol * 160, aRow * 160, 160, 160, startX, startY, drawW, drawH);
+        } else {
+          ctx.drawImage(heroImg, startX, startY, drawW, drawH);
+        }
         ctx.restore();
         // 3. Thanh HP + Tên HD
         const hpPct = clamp(u.hp / Math.max(1, u.maxHp), 0, 1);
@@ -22723,9 +22728,16 @@ function renderUniqueHeroPixelSVG(heroDef, height = 96) {
   </svg>`;
 }
 
-// Tạo hình PNG sắc nét riêng cho từng Tướng trong 250 Tướng (15 tướng chủ lực + 235 ảnh PNG cắt riêng + ảnh đại diện)
+// Tạo hình PNG sắc nét riêng cho từng Tướng trong 250 Tướng (15 tướng chủ lực PNG riêng + 235 tướng từ 5 bảng Atlas PNG)
 function renderV2HeroSVG(heroDef, height = 96, usePortrait = false) {
   if (!heroDef) return '';
+  if (heroDef.atlasSrc && Number.isInteger(heroDef.atlasIdx)) {
+    const col = heroDef.atlasIdx % 5;
+    const row = Math.floor(heroDef.atlasIdx / 5);
+    const posX = (col * 25).toFixed(2);
+    const posY = ((row * 100) / 9).toFixed(3);
+    return `<div role="img" aria-label="${esc(heroDef.name)}" style="width:${height}px;height:${height}px;background-image:url('${heroDef.atlasSrc}');background-size:500% 1000%;background-position:${posX}% ${posY}%;background-repeat:no-repeat;image-rendering:-webkit-optimize-contrast;" class="select-none shrink-0 inline-block"></div>`;
+  }
   const src = (usePortrait && heroDef.portrait) ? heroDef.portrait : heroDef.avatar;
   if (src) {
     return `<img src="${src}" alt="${esc(heroDef.name)}" style="height:${height}px;width:auto;image-rendering:-webkit-optimize-contrast;" class="object-contain select-none shrink-0" />`;
@@ -25133,8 +25145,9 @@ const V2_HERO_GENERATED_85 = (() => {
     list.forEach(([rar, name, title], idx) => {
       const m = rarMult[rar] || 1;
       const b = roleBase[role];
-      const avatar = `assets/sprites/heroes/${role}_${idx}.png`;
-      const portrait = `assets/sprites/heroes/${role}_${idx}_av.png`;
+      const avatar = `assets/sprites/atlas_${role}.png`;
+      const atlasSrc = avatar;
+      const atlasIdx = idx;
       const atk = Math.round(b.atk * m);
       const hp = Math.round(b.hp * m);
       const spd = Math.min(31, Math.round(b.spd + (m - 1) * 7));
@@ -25156,8 +25169,8 @@ const V2_HERO_GENERATED_85 = (() => {
       out.push({
         id: `h_g_${role}_${idx}`,
         name: name.charAt(0).toUpperCase() + name.slice(1),
-        role, rarity: rar, releaseVersion: '2.4',
-        avatar, portrait,
+        role, rarity: rar, releaseVersion: '2.5',
+        avatar, atlasSrc, atlasIdx,
         baseHp: hp, sta: Math.round(b.sta + (m - 1) * 16), baseAtk: atk,
         pdef: Math.round(b.pdef * m), mdef: Math.round(b.mdef * m), spd,
         pen: Math.round(b.pen * m), critRate: Math.min(28, Math.round(b.crit + (m - 1) * 8)), critDmg: Math.round(b.cdmg + (m - 1) * 18),
