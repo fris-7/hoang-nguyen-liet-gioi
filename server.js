@@ -150,11 +150,27 @@ db.exec(`
     PRIMARY KEY (code, user_id),
     FOREIGN KEY (user_id) REFERENCES users(id)
   );
+  CREATE TABLE IF NOT EXISTS skins (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    cost INTEGER NOT NULL DEFAULT 50,
+    race_id TEXT NOT NULL DEFAULT 'all',
+    color TEXT NOT NULL DEFAULT '#fbbf24',
+    glow TEXT NOT NULL DEFAULT '',
+    css_filter TEXT NOT NULL DEFAULT '',
+    canvas_filter TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    portrait_data TEXT NOT NULL DEFAULT '',
+    sprite_data TEXT NOT NULL DEFAULT '',
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
 
 // Nâng cấp an toàn cột role cho database cũ
 try { db.exec(`ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`); } catch (_) {}
 try { db.exec(`ALTER TABLE users ADD COLUMN starter_chest_claimed INTEGER NOT NULL DEFAULT 0`); } catch (_) {}
+try { db.exec(`ALTER TABLE users ADD COLUMN account_meta TEXT NOT NULL DEFAULT '{}'`); } catch (_) {}
 try { db.exec(`ALTER TABLE guilds ADD COLUMN slogan TEXT NOT NULL DEFAULT 'Đoàn kết chinh phục Vết Nứt!'`); } catch (_) {}
 try { db.exec(`ALTER TABLE guilds ADD COLUMN crest_json TEXT NOT NULL DEFAULT '{}'`); } catch (_) {}
 
@@ -194,7 +210,7 @@ async function supabaseRequest(method, pathAndQuery, bodyObj = null, extraHeader
 
 function cloudSyncUserById(userId) {
   if (!HAS_EXTERNAL_CLOUD) return;
-  const u = db.prepare('SELECT id, username, pass_hash, role, pending_silver, starter_chest_claimed, created_at FROM users WHERE id = ?').get(userId);
+  const u = db.prepare('SELECT id, username, pass_hash, role, pending_silver, starter_chest_claimed, account_meta, created_at FROM users WHERE id = ?').get(userId);
   if (!u) return;
   supabaseRequest('POST', 'hnlg_users?on_conflict=id', [u], { Prefer: 'resolution=merge-duplicates,return=minimal' })
     .catch(err => console.warn('[CloudSync] Lỗi đồng bộ user:', err.message));
@@ -250,24 +266,40 @@ function cloudSyncGuildMember(userId) {
     .catch(err => console.warn('[CloudSync] Lỗi đồng bộ guild member:', err.message));
 }
 
+function cloudSyncSkin(skinId) {
+  if (!HAS_EXTERNAL_CLOUD) return;
+  const sk = db.prepare('SELECT id, name, cost, race_id, color, glow, css_filter, canvas_filter, description, portrait_data, sprite_data, active, created_at FROM skins WHERE id = ?').get(skinId);
+  if (!sk) return;
+  supabaseRequest('POST', 'hnlg_skins?on_conflict=id', [sk], { Prefer: 'resolution=merge-duplicates,return=minimal' })
+    .catch(err => console.warn('[CloudSync] Lỗi đồng bộ skin:', err.message));
+}
+
+function cloudDeleteSkin(skinId) {
+  if (!HAS_EXTERNAL_CLOUD) return;
+  supabaseRequest('DELETE', `hnlg_skins?id=eq.${encodeURIComponent(skinId)}`, null, { Prefer: 'return=minimal' })
+    .catch(err => console.warn('[CloudSync] Lỗi xóa skin trên Cloud:', err.message));
+}
+
 async function restoreFromSupabaseOnBoot() {
   if (!HAS_EXTERNAL_CLOUD) return;
   try {
     const remoteUsers = await supabaseRequest('GET', 'hnlg_users?select=*&order=id.asc');
     if (Array.isArray(remoteUsers) && remoteUsers.length > 0) {
       const insUser = db.prepare(`
-        INSERT INTO users (id, username, pass_hash, role, pending_silver, starter_chest_claimed, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO users (id, username, pass_hash, role, pending_silver, starter_chest_claimed, account_meta, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           username = excluded.username,
           pass_hash = excluded.pass_hash,
           role = excluded.role,
           pending_silver = excluded.pending_silver,
-          starter_chest_claimed = MAX(users.starter_chest_claimed, excluded.starter_chest_claimed)
+          starter_chest_claimed = MAX(users.starter_chest_claimed, excluded.starter_chest_claimed),
+          account_meta = CASE WHEN length(excluded.account_meta) > 2 THEN excluded.account_meta ELSE users.account_meta END
       `);
       for (const u of remoteUsers) {
         if (!u || !u.id || !u.username || !u.pass_hash) continue;
-        insUser.run(u.id, u.username, u.pass_hash, u.role || 'user', Number(u.pending_silver || 0), Number(u.starter_chest_claimed || 0), u.created_at || new Date().toISOString());
+        const metaStr = typeof u.account_meta === 'string' ? u.account_meta : JSON.stringify(u.account_meta || {});
+        insUser.run(u.id, u.username, u.pass_hash, u.role || 'user', Number(u.pending_silver || 0), Number(u.starter_chest_claimed || 0), metaStr, u.created_at || new Date().toISOString());
       }
     }
     const remoteSaves = await supabaseRequest('GET', 'hnlg_saves?select=*&order=user_id.asc');
@@ -358,6 +390,28 @@ async function restoreFromSupabaseOnBoot() {
       for (const m of remoteGMs) {
         if (!m || !m.user_id || !m.guild_id) continue;
         insGM.run(m.user_id, m.guild_id, m.role||'member', Number(m.contrib||0), m.joined_at||new Date().toISOString());
+      }
+    }
+    const remoteSkins = await supabaseRequest('GET', 'hnlg_skins?select=*');
+    if (Array.isArray(remoteSkins) && remoteSkins.length > 0) {
+      const insSk = db.prepare(`
+        INSERT INTO skins (id, name, cost, race_id, color, glow, css_filter, canvas_filter, description, portrait_data, sprite_data, active, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          name = excluded.name, cost = excluded.cost, race_id = excluded.race_id,
+          color = excluded.color, glow = excluded.glow, css_filter = excluded.css_filter,
+          canvas_filter = excluded.canvas_filter, description = excluded.description,
+          portrait_data = excluded.portrait_data, sprite_data = excluded.sprite_data,
+          active = excluded.active
+      `);
+      for (const sk of remoteSkins) {
+        if (!sk || !sk.id || !sk.name) continue;
+        insSk.run(
+          sk.id, sk.name, Number(sk.cost || 0), sk.race_id || 'all',
+          sk.color || '#fbbf24', sk.glow || '', sk.css_filter || '', sk.canvas_filter || '',
+          sk.description || '', sk.portrait_data || '', sk.sprite_data || '',
+          Number(sk.active ?? 1), sk.created_at || new Date().toISOString()
+        );
       }
     }
     console.log(`[CloudSync] Đã khôi phục ${remoteUsers?.length || 0} tài khoản & ${remoteSaves?.length || 0} bản lưu từ Supabase Cloud.`);
@@ -582,7 +636,7 @@ const io = new Server(server, {
   cors: { origin: true, credentials: true }
 });
 
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '6mb' }));
 app.use((req, res, next) => {
   const origin = req.headers.origin;
   if (origin) {
@@ -622,6 +676,7 @@ app.get('/town_abyss.jpg', (req, res) => sendCachedImg(res, path.join(__dirname,
 app.get('/town_ashswamp.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_ashswamp.jpg')));
 app.get('/town_portcity.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_portcity.jpg')));
 app.get('/house_interior.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'house_interior.jpg')));
+app.use('/assets', express.static(path.join(__dirname, 'assets'), { maxAge: '7d' }));
 
 function extractRawToken(req) {
   const cookies = parseCookies(req.headers.cookie);
@@ -691,7 +746,7 @@ app.post('/api/auth/login', (req, res) => {
   if (!checkAuthRateLimit(req, res)) return;
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
-  const user = db.prepare('SELECT id, username, pass_hash, pending_silver, created_at, role, starter_chest_claimed FROM users WHERE username = ?').get(username);
+  const user = db.prepare('SELECT id, username, pass_hash, pending_silver, created_at, role, starter_chest_claimed, account_meta FROM users WHERE username = ?').get(username);
   if (!user || !verifyPassword(password, user.pass_hash)) {
     return res.status(401).json({ error: 'Sai tên tài khoản hoặc mật khẩu!' });
   }
@@ -705,6 +760,7 @@ app.post('/api/auth/login', (req, res) => {
     maskedAccount: maskAccountName(user.username),
     isAdmin: isUserAdmin(user),
     starterChestClaimed: Boolean(user.starter_chest_claimed),
+    accountMeta: parseAccountMeta(user.account_meta),
     createdAt: user.created_at || '',
     charName: save?.char_name || '',
     hasSave: !!save,
@@ -742,18 +798,117 @@ app.post('/api/auth/change-password', authRequired, (req, res) => {
 });
 
 app.get('/api/auth/me', authRequired, (req, res) => {
-  const uRow = db.prepare('SELECT created_at, role, username, starter_chest_claimed FROM users WHERE id = ?').get(req.user.id);
+  const uRow = db.prepare('SELECT created_at, role, username, starter_chest_claimed, account_meta FROM users WHERE id = ?').get(req.user.id);
   const save = db.prepare('SELECT char_name, race, day, total_lv, story_ch, silver, updated_at FROM saves WHERE user_id = ?').get(req.user.id);
   res.json({
     maskedAccount: maskAccountName(req.user.username),
     isAdmin: isUserAdmin({ id: req.user.id, role: uRow?.role, username: uRow?.username }),
     starterChestClaimed: Boolean(uRow?.starter_chest_claimed),
+    accountMeta: parseAccountMeta(uRow?.account_meta),
     createdAt: uRow?.created_at || '',
     charName: save?.char_name || '',
     hasSave: !!save,
     pendingSilver: req.user.pending_silver || 0,
     saveMeta: save || null
   });
+});
+
+function parseAccountMeta(raw) {
+  let obj = {};
+  try {
+    obj = typeof raw === 'string' ? JSON.parse(raw || '{}') : (raw && typeof raw === 'object' ? raw : {});
+  } catch (_) { obj = {}; }
+  const ownedSkins = Array.isArray(obj.ownedSkins) ? Array.from(new Set(['skin_default', ...obj.ownedSkins.map(String)])) : ['skin_default'];
+  const ownedTitles = Array.isArray(obj.ownedTitles) ? Array.from(new Set(['title_wanderer', ...obj.ownedTitles.map(String)])) : ['title_wanderer'];
+  const ownedPerks = Array.isArray(obj.ownedPerks) ? Array.from(new Set(obj.ownedPerks.map(String))) : [];
+  const ownedCosmetics = Array.isArray(obj.ownedCosmetics) ? Array.from(new Set(obj.ownedCosmetics.map(String))) : [];
+  const eqCosRaw = (obj.equippedCosmetics && typeof obj.equippedCosmetics === 'object') ? obj.equippedCosmetics : {};
+  const equippedCosmetics = {};
+  ['weaponSkin','skillFx','entryFx','deathFx','petLook','uiTheme'].forEach(k => {
+    if (eqCosRaw[k] && ownedCosmetics.includes(String(eqCosRaw[k]))) equippedCosmetics[k] = String(eqCosRaw[k]);
+  });
+  const emeraldLots = Array.isArray(obj.emeraldLots)
+    ? obj.emeraldLots
+        .filter(l => l && Number(l.amount) > 0 && l.fromRunId)
+        .slice(-200)
+        .map(l => ({
+          lotId: String(l.lotId || ('lot_' + Math.random().toString(36).slice(2, 8))).slice(0, 40),
+          amount: Math.max(0, Math.min(999999, Math.floor(Number(l.amount)))),
+          fromRunId: String(l.fromRunId).slice(0, 40),
+          createdAt: String(l.createdAt || '').slice(0, 32)
+        }))
+        .filter(l => l.amount > 0)
+    : [];
+  const txHistory = Array.isArray(obj.txHistory)
+    ? obj.txHistory.slice(0, 80).map(t => ({
+        id: String(t.id || '').slice(0, 40),
+        ts: String(t.ts || '').slice(0, 32),
+        currency: String(t.currency || 'silver').slice(0, 16),
+        amount: Math.round(Number(t.amount || 0)),
+        place: String(t.place || '').slice(0, 60),
+        runId: String(t.runId || '').slice(0, 40),
+        detail: String(t.detail || '').slice(0, 160)
+      }))
+    : [];
+  const upg = (obj.metaUpgrades && typeof obj.metaUpgrades === 'object') ? obj.metaUpgrades : {};
+  const st = (obj.stats && typeof obj.stats === 'object') ? obj.stats : {};
+  return {
+    ownedSkins,
+    equippedSkin: ownedSkins.includes(obj.equippedSkin) ? obj.equippedSkin : 'skin_default',
+    ownedTitles,
+    equippedTitle: ownedTitles.includes(obj.equippedTitle) ? obj.equippedTitle : 'title_wanderer',
+    ownedPerks,
+    ownedCosmetics,
+    equippedCosmetics,
+    emeraldLots,
+    txHistory,
+    soulShards: Math.max(0, Math.min(999999, Math.round(Number(obj.soulShards !== undefined ? obj.soulShards : 0)))),
+    metaUpgrades: {
+      hp: Math.max(0, Math.min(5, Math.round(Number(upg.hp || 0)))),
+      sta: Math.max(0, Math.min(5, Math.round(Number(upg.sta || 0)))),
+      silver: Math.max(0, Math.min(5, Math.round(Number(upg.silver || 0)))),
+      exp: Math.max(0, Math.min(5, Math.round(Number(upg.exp || 0))))
+    },
+    stats: {
+      runs: Math.max(0, Math.round(Number(st.runs || 0))),
+      deaths: Math.max(0, Math.round(Number(st.deaths || 0))),
+      bestDay: Math.max(1, Math.round(Number(st.bestDay || 1))),
+      totalKills: Math.max(0, Math.round(Number(st.totalKills || 0)))
+    },
+    updatedAt: obj.updatedAt || new Date().toISOString()
+  };
+}
+
+app.get('/api/account/meta', authRequired, (req, res) => {
+  const row = db.prepare('SELECT account_meta FROM users WHERE id = ?').get(req.user.id);
+  res.json({ ok: true, accountMeta: parseAccountMeta(row?.account_meta), cloudActive: HAS_EXTERNAL_CLOUD });
+});
+
+app.post('/api/account/meta', authRequired, (req, res) => {
+  const incoming = req.body?.accountMeta;
+  if (!incoming || typeof incoming !== 'object') {
+    return res.status(400).json({ error: 'Dữ liệu tài khoản không hợp lệ!' });
+  }
+  const clean = parseAccountMeta(incoming);
+  clean.updatedAt = new Date().toISOString();
+  db.prepare('UPDATE users SET account_meta = ? WHERE id = ?').run(JSON.stringify(clean), req.user.id);
+  cloudSyncUserById(req.user.id);
+  res.json({ ok: true, accountMeta: clean, cloudActive: HAS_EXTERNAL_CLOUD });
+});
+
+app.post('/api/account/password', authRequired, (req, res) => {
+  const oldPass = String(req.body?.oldPassword || '');
+  const newPass = String(req.body?.newPassword || '');
+  if (newPass.length < 4 || newPass.length > 64) {
+    return res.status(400).json({ error: 'Mật khẩu mới phải từ 4 đến 64 ký tự!' });
+  }
+  const u = db.prepare('SELECT pass_hash FROM users WHERE id = ?').get(req.user.id);
+  if (!u || !verifyPassword(oldPass, u.pass_hash)) {
+    return res.status(401).json({ error: 'Mật khẩu hiện tại không đúng!' });
+  }
+  db.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').run(hashPassword(newPass), req.user.id);
+  cloudSyncUserById(req.user.id);
+  res.json({ ok: true, message: 'Đã đổi mật khẩu & đồng bộ Cloud thành công!' });
 });
 
 app.post('/api/starter-chest/claim', authRequired, (req, res) => {
@@ -805,7 +960,83 @@ app.get('/api/admin/overview', authRequired, adminRequired, (req, res) => {
     FROM giftcodes ORDER BY created_at DESC LIMIT 100
   `).all();
 
-  res.json({ ok: true, stats, users, giftcodes });
+  const skins = db.prepare(`
+    SELECT id, name, cost, race_id, color, glow, css_filter, canvas_filter, description, portrait_data, sprite_data, active, created_at
+    FROM skins ORDER BY created_at DESC LIMIT 100
+  `).all();
+
+  res.json({ ok: true, stats, users, giftcodes, skins });
+});
+
+// Public: danh sách Skin đang mở bán trên máy chủ
+app.get('/api/skins', (req, res) => {
+  const rows = db.prepare(`
+    SELECT id, name, cost, race_id, color, glow, css_filter, canvas_filter, description, portrait_data, sprite_data, active, created_at
+    FROM skins WHERE active = 1 ORDER BY created_at DESC LIMIT 100
+  `).all();
+  res.json({ ok: true, skins: rows });
+});
+
+function validateSkinImgUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (s.length > 2_500_000) return null;
+  if (s.startsWith('data:image/') || s.startsWith('assets/') || s.startsWith('https://') || s.startsWith('http://')) {
+    return s;
+  }
+  return null;
+}
+
+// Admin: Đăng Skin mới lên máy chủ (lưu SQLite + Supabase Cloud)
+app.post('/api/admin/skins/create', authRequired, adminRequired, (req, res) => {
+  const name = String(req.body.name || '').trim().slice(0, 60);
+  if (name.length < 2) return res.status(400).json({ error: 'Tên Skin cần ít nhất 2 ký tự!' });
+  const cost = Math.max(0, Math.min(100000, parseInt(req.body.cost, 10) || 0));
+  const raceId = String(req.body.raceId || 'all').trim().slice(0, 30) || 'all';
+  const color = /^#[0-9a-fA-F]{3,8}$/.test(String(req.body.color || '').trim()) ? String(req.body.color).trim() : '#fbbf24';
+  const glow = String(req.body.glow || '').trim().slice(0, 80);
+  const cssFilter = String(req.body.cssFilter || '').trim().slice(0, 180);
+  const canvasFilter = String(req.body.canvasFilter || '').trim().slice(0, 180);
+  const desc = String(req.body.desc || '').trim().slice(0, 160);
+  const portraitData = validateSkinImgUrl(req.body.portraitData);
+  const spriteData = validateSkinImgUrl(req.body.spriteData);
+  if (portraitData === null || spriteData === null) {
+    return res.status(400).json({ error: 'Ảnh Skin không hợp lệ hoặc quá dung lượng cho phép (tối đa ~2MB/ảnh)!' });
+  }
+  if (!portraitData && !spriteData && !cssFilter) {
+    return res.status(400).json({ error: 'Cần tải lên ít nhất 1 ảnh Skin (Ảnh Đại Diện hoặc Sprite In-Game)!' });
+  }
+  const id = 'skin_' + Date.now().toString(36) + '_' + crypto.randomBytes(2).toString('hex');
+  const createdAt = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO skins (id, name, cost, race_id, color, glow, css_filter, canvas_filter, description, portrait_data, sprite_data, active, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+  `).run(id, name, cost, raceId, color, glow, cssFilter, canvasFilter, desc, portraitData, spriteData, createdAt);
+  cloudSyncSkin(id);
+  const skin = db.prepare('SELECT * FROM skins WHERE id = ?').get(id);
+  io.emit('skins:updated');
+  res.json({ ok: true, skin });
+});
+
+app.post('/api/admin/skins/toggle', authRequired, adminRequired, (req, res) => {
+  const id = String(req.body.id || '').trim();
+  const row = db.prepare('SELECT id, active FROM skins WHERE id = ?').get(id);
+  if (!row) return res.status(404).json({ error: 'Không tìm thấy Skin!' });
+  const nextActive = row.active ? 0 : 1;
+  db.prepare('UPDATE skins SET active = ? WHERE id = ?').run(nextActive, row.id);
+  cloudSyncSkin(row.id);
+  io.emit('skins:updated');
+  res.json({ ok: true, id: row.id, active: nextActive });
+});
+
+app.post('/api/admin/skins/delete', authRequired, adminRequired, (req, res) => {
+  const id = String(req.body.id || '').trim();
+  const row = db.prepare('SELECT id FROM skins WHERE id = ?').get(id);
+  if (!row) return res.status(404).json({ error: 'Không tìm thấy Skin!' });
+  db.prepare('DELETE FROM skins WHERE id = ?').run(row.id);
+  cloudDeleteSkin(row.id);
+  io.emit('skins:updated');
+  res.json({ ok: true, id: row.id });
 });
 
 app.post('/api/admin/giftcode/create', authRequired, adminRequired, (req, res) => {
