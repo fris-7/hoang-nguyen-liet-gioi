@@ -171,6 +171,55 @@ db.exec(`
 try { db.exec(`ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`); } catch (_) {}
 try { db.exec(`ALTER TABLE users ADD COLUMN pending_admin_patch TEXT NOT NULL DEFAULT ''`); } catch (_) {}
 try { db.exec(`ALTER TABLE users ADD COLUMN friend_code TEXT NOT NULL DEFAULT ''`); } catch (_) {}
+try { db.exec(`ALTER TABLE saves ADD COLUMN save_version INTEGER NOT NULL DEFAULT 1`); } catch (_) {}
+db.exec(`
+  CREATE TABLE IF NOT EXISTS save_backups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    save_version INTEGER NOT NULL DEFAULT 1,
+    char_name TEXT NOT NULL DEFAULT '',
+    total_lv INTEGER NOT NULL DEFAULT 15,
+    save_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_save_backups_user ON save_backups(user_id, id DESC);
+  CREATE TABLE IF NOT EXISTS admin_audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    admin_user_id INTEGER NOT NULL,
+    admin_username TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target_user_id INTEGER,
+    detail TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`);
+
+const _rateBuckets = new Map();
+function checkRateBucket(key, maxCount, windowMs, res, errMsg = 'Thao tác quá nhanh, vui lòng thử lại sau vài giây!') {
+  const now = Date.now();
+  let arr = _rateBuckets.get(key) || [];
+  arr = arr.filter(t => now - t < windowMs);
+  if (arr.length >= maxCount) {
+    _rateBuckets.set(key, arr);
+    res.status(429).json({ error: errMsg, code: 'RATE_LIMITED' });
+    return false;
+  }
+  arr.push(now);
+  _rateBuckets.set(key, arr);
+  return true;
+}
+
+function logAdminAudit(req, action, targetUserId = null, detail = '') {
+  try {
+    db.prepare(`INSERT INTO admin_audit_logs (admin_user_id, admin_username, action, target_user_id, detail) VALUES (?, ?, ?, ?, ?)`).run(
+      req.user?.id || 0,
+      String(req.user?.username || 'admin'),
+      String(action || ''),
+      targetUserId ? Number(targetUserId) : null,
+      String(detail || '').slice(0, 300)
+    );
+  } catch (_) {}
+}
 db.exec(`
   CREATE TABLE IF NOT EXISTS friend_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -784,6 +833,15 @@ app.get('/town_abyss.jpg', (req, res) => sendCachedImg(res, path.join(__dirname,
 app.get('/town_ashswamp.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_ashswamp.jpg')));
 app.get('/town_portcity.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_portcity.jpg')));
 app.get('/house_interior.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'house_interior.jpg')));
+app.get('/health', (req, res) => {
+  try {
+    db.prepare('SELECT 1').get();
+    res.json({ ok: true, db: 'ok', uptimeSec: Math.round(process.uptime()), onlineUsers, ts: new Date().toISOString() });
+  } catch (e) {
+    res.status(503).json({ ok: false, db: 'error', error: 'Database unavailable' });
+  }
+});
+
 app.get('/sprites_bundle.js', (req, res) => {
   const fp = path.join(__dirname, 'sprites_bundle.js');
   if (!fs.existsSync(fp)) return res.status(404).end();
@@ -881,7 +939,7 @@ app.post('/api/auth/login', (req, res) => {
   }
   const rawToken = genToken();
   db.prepare('UPDATE users SET token = ? WHERE id = ?').run(hashToken(rawToken), user.id);
-  const save = db.prepare('SELECT char_name, race, day, total_lv, story_ch, silver, updated_at FROM saves WHERE user_id = ?').get(user.id);
+  const save = db.prepare('SELECT char_name, race, day, total_lv, story_ch, silver, save_version, updated_at FROM saves WHERE user_id = ?').get(user.id);
   setSessionCookie(req, res, rawToken);
   const isDesktop = req.headers['x-client-mode'] === 'desktop';
   res.json({
@@ -931,7 +989,7 @@ app.post('/api/auth/change-password', authRequired, (req, res) => {
 
 app.get('/api/auth/me', authRequired, (req, res) => {
   const uRow = db.prepare('SELECT created_at, role, username, starter_chest_claimed, account_meta FROM users WHERE id = ?').get(req.user.id);
-  const save = db.prepare('SELECT char_name, race, day, total_lv, story_ch, silver, updated_at FROM saves WHERE user_id = ?').get(req.user.id);
+  const save = db.prepare('SELECT char_name, race, day, total_lv, story_ch, silver, save_version, updated_at FROM saves WHERE user_id = ?').get(req.user.id);
   const uObj = { id: req.user.id, role: uRow?.role, username: uRow?.username };
   res.json({
     userId: req.user.id,
@@ -1242,6 +1300,7 @@ app.post('/api/admin/buff-level', authRequired, adminRequired, (req, res) => {
   const newTotalLv = skKeys.reduce((sum, k) => sum + (Number(saveObj.player.skills[k]?.lv) || 1), 0);
   const newJson = JSON.stringify(saveObj);
   db.prepare(`UPDATE saves SET total_lv = ?, save_json = ?, updated_at = datetime('now') WHERE user_id = ?`).run(newTotalLv, newJson, userId);
+  logAdminAudit(req, 'buff_level', userId, `+${levels} Lv -> totalLv=${newTotalLv}`);
   cloudSyncSaveByUserId(userId);
   if (userId !== req.user.id) {
     queuePendingAdminPatch(userId, { addLevels: levels });
@@ -1288,6 +1347,7 @@ app.post('/api/admin/set-chapter', authRequired, adminRequired, (req, res) => {
   if (newChapter < 10) saveObj.storyDone = false;
   const newJson = JSON.stringify(saveObj);
   db.prepare(`UPDATE saves SET story_ch = ?, save_json = ?, updated_at = datetime('now') WHERE user_id = ?`).run(newChapter, newJson, userId);
+  logAdminAudit(req, 'set_chapter', userId, `Ch.${oldChapter} -> Ch.${newChapter}`);
   cloudSyncSaveByUserId(userId);
   if (userId !== req.user.id) {
     queuePendingAdminPatch(userId, { setChapter: newChapter });
@@ -1311,7 +1371,16 @@ app.post('/api/auth/ack-admin-patch', authRequired, (req, res) => {
   res.json({ ok: true });
 });
 
+app.get('/api/chat', (req, res) => {
+  const rows = db.prepare(`
+    SELECT id, sender_name, race, loc, message, created_at
+    FROM world_chat ORDER BY id DESC LIMIT 60
+  `).all().reverse();
+  res.json({ ok: true, chat: rows });
+});
+
 app.post('/api/chat', authRequired, (req, res) => {
+  if (!checkRateBucket(`chat:${req.user.id}`, 10, 15000, res, 'Bạn gửi tin nhắn quá nhanh! Vui lòng chờ vài giây.')) return;
   const msg = String(req.body?.message || '').trim().slice(0, 220);
   if (!msg) return res.status(400).json({ error: 'Nội dung tin nhắn không được trống!' });
   const save = db.prepare('SELECT char_name, race, loc FROM saves WHERE user_id = ?').get(req.user.id);
@@ -1615,6 +1684,7 @@ app.post('/api/admin/set-role', authRequired, adminRequired, (req, res) => {
   const u = db.prepare('SELECT id, username FROM users WHERE id = ?').get(targetUserId);
   if (!u) return res.status(404).json({ error: 'Không tìm thấy tài khoản!' });
   db.prepare('UPDATE users SET role = ? WHERE id = ?').run(newRole, targetUserId);
+  logAdminAudit(req, 'set_role', targetUserId, `role=${newRole}`);
   cloudSyncUserById(targetUserId);
   res.json({ ok: true, username: u.username, role: newRole });
 });
@@ -1651,14 +1721,58 @@ app.get('/api/admin/export-backup', authRequired, adminRequired, (req, res) => {
 });
 
 // ==================== 6. API CLOUD SAVE & BẢNG XẾP HẠNG ====================
+app.delete('/api/save', authRequired, (req, res) => {
+  db.prepare('DELETE FROM saves WHERE user_id = ?').run(req.user.id);
+  res.json({ ok: true, cleared: true });
+});
+
 app.get('/api/save', authRequired, (req, res) => {
-  const row = db.prepare('SELECT save_json, updated_at FROM saves WHERE user_id = ?').get(req.user.id);
+  const row = db.prepare('SELECT save_json, save_version, updated_at FROM saves WHERE user_id = ?').get(req.user.id);
   if (!row) return res.status(404).json({ error: 'Chưa có dữ liệu lưu trên Cloud!' });
   res.json({
     save: JSON.parse(row.save_json),
+    saveVersion: Number(row.save_version || 1),
     updatedAt: row.updated_at,
     pendingSilver: req.user.pending_silver || 0
   });
+});
+
+app.get('/api/save/backups', authRequired, (req, res) => {
+  const rows = db.prepare(`
+    SELECT id, save_version, char_name, total_lv, created_at
+    FROM save_backups WHERE user_id = ? ORDER BY id DESC LIMIT 5
+  `).all(req.user.id);
+  res.json({ ok: true, backups: rows });
+});
+
+app.post('/api/save/restore', authRequired, (req, res) => {
+  const backupId = parseInt(req.body?.backupId, 10);
+  const bk = db.prepare('SELECT * FROM save_backups WHERE id = ? AND user_id = ?').get(backupId, req.user.id);
+  if (!bk) return res.status(404).json({ error: 'Không tìm thấy bản sao lưu hợp lệ!' });
+  let saveObj;
+  try { saveObj = JSON.parse(bk.save_json); } catch (_) { return res.status(500).json({ error: 'Bản sao lưu bị hỏng!' }); }
+  const curRow = db.prepare('SELECT save_version FROM saves WHERE user_id = ?').get(req.user.id);
+  const nextVer = Number(curRow?.save_version || 0) + 1;
+  const p = saveObj.player || {};
+  db.prepare(`
+    INSERT INTO saves (user_id, char_name, race, gender, day, kills, total_lv, story_ch, silver, loc, save_json, save_version, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    ON CONFLICT(user_id) DO UPDATE SET
+      char_name = excluded.char_name, race = excluded.race, gender = excluded.gender,
+      day = excluded.day, kills = excluded.kills, total_lv = excluded.total_lv,
+      story_ch = excluded.story_ch, silver = excluded.silver, loc = excluded.loc,
+      save_json = excluded.save_json, save_version = excluded.save_version, updated_at = datetime('now')
+  `).run(
+    req.user.id,
+    String(p.name || req.user.username).slice(0, 32),
+    String(p.race || 'human'), String(p.gender || 'male'),
+    Number(saveObj.world?.day || 1), Number(saveObj.kills || 0),
+    Number(bk.total_lv || 15), Number(saveObj.storyCh || 1),
+    Number(p.silver || 0), String(p.loc || 'frontier'),
+    bk.save_json, nextVer
+  );
+  cloudSyncSaveByUserId(req.user.id);
+  res.json({ ok: true, save: saveObj, saveVersion: nextVer, restoredFromBackupId: bk.id });
 });
 
 app.post('/api/save', authRequired, (req, res) => {
@@ -1666,14 +1780,44 @@ app.post('/api/save', authRequired, (req, res) => {
   if (!G || !G.player || !G.world) {
     return res.status(400).json({ error: 'Dữ liệu Save không hợp lệ!' });
   }
+  const saveCheckStr = JSON.stringify(G);
+  if (saveCheckStr.length > 2 * 1024 * 1024) {
+    return res.status(413).json({ error: 'Dung lượng bản lưu vượt quá giới hạn 2MB!' });
+  }
+
+  // Optimistic Locking: phát hiện xung đột khi 2 thiết bị cùng sửa một nhân vật
+  const existing = db.prepare('SELECT save_version, char_name, total_lv, save_json, updated_at FROM saves WHERE user_id = ?').get(req.user.id);
+  const serverVer = existing ? Number(existing.save_version || 1) : 0;
+  const hasExpected = req.body.expectedVersion !== undefined && req.body.expectedVersion !== null && req.body.expectedVersion !== '';
+  const expectedVer = hasExpected ? Number(req.body.expectedVersion) : null;
+  if (existing && expectedVer !== null && !req.body.force && serverVer > expectedVer) {
+    return res.status(409).json({
+      error: `Xung đột bản lưu! Cloud đang ở phiên bản v${serverVer} (máy bạn đang ở v${expectedVer}). Hãy tải lại bản mới nhất từ Cloud hoặc xác nhận ghi đè.`,
+      code: 'VERSION_CONFLICT',
+      serverVersion: serverVer,
+      serverUpdatedAt: existing.updated_at
+    });
+  }
+
+  // Lưu bản sao lưu trước khi ghi đè (giữ tối đa 5 bản gần nhất / user)
+  if (existing && existing.save_json) {
+    try {
+      db.prepare(`INSERT INTO save_backups (user_id, save_version, char_name, total_lv, save_json) VALUES (?, ?, ?, ?, ?)`).run(
+        req.user.id, serverVer, existing.char_name || '', Number(existing.total_lv || 15), existing.save_json
+      );
+      db.prepare(`DELETE FROM save_backups WHERE user_id = ? AND id NOT IN (SELECT id FROM save_backups WHERE user_id = ? ORDER BY id DESC LIMIT 5)`).run(req.user.id, req.user.id);
+    } catch (_) {}
+  }
+
   const adminPatchApplied = consumePendingAdminPatch(req.user.id, G);
   const p = G.player;
   const totalLv = Object.values(p.skills || {}).reduce((acc, sk) => acc + (Number(sk.lv) || 1), 0);
   const saveStr = JSON.stringify(G);
+  const nextVer = serverVer + 1;
 
   db.prepare(`
-    INSERT INTO saves (user_id, char_name, race, gender, day, kills, total_lv, story_ch, silver, loc, save_json, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    INSERT INTO saves (user_id, char_name, race, gender, day, kills, total_lv, story_ch, silver, loc, save_json, save_version, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
     ON CONFLICT(user_id) DO UPDATE SET
       char_name = excluded.char_name,
       race = excluded.race,
@@ -1685,6 +1829,7 @@ app.post('/api/save', authRequired, (req, res) => {
       silver = excluded.silver,
       loc = excluded.loc,
       save_json = excluded.save_json,
+      save_version = excluded.save_version,
       updated_at = datetime('now')
   `).run(
     req.user.id,
@@ -1697,11 +1842,12 @@ app.post('/api/save', authRequired, (req, res) => {
     Number(G.storyCh || 1),
     Number(p.silver || 0),
     String(p.loc || 'frontier'),
-    saveStr
+    saveStr,
+    nextVer
   );
   cloudSyncSaveByUserId(req.user.id);
 
-  res.json({ ok: true, totalLv, updatedAt: new Date().toISOString(), ...(adminPatchApplied ? { adminPatchApplied } : {}) });
+  res.json({ ok: true, saveVersion: nextVer, totalLv, updatedAt: new Date().toISOString(), ...(adminPatchApplied ? { adminPatchApplied } : {}) });
 });
 
 app.get('/api/leaderboard', (req, res) => {
