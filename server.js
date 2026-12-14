@@ -169,6 +169,102 @@ db.exec(`
 
 // Nâng cấp an toàn cột role cho database cũ
 try { db.exec(`ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`); } catch (_) {}
+try { db.exec(`ALTER TABLE users ADD COLUMN pending_admin_patch TEXT NOT NULL DEFAULT ''`); } catch (_) {}
+try { db.exec(`ALTER TABLE users ADD COLUMN friend_code TEXT NOT NULL DEFAULT ''`); } catch (_) {}
+db.exec(`
+  CREATE TABLE IF NOT EXISTS friend_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_user_id INTEGER NOT NULL,
+    to_user_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(from_user_id, to_user_id)
+  );
+  CREATE TABLE IF NOT EXISTS user_friends (
+    user_id INTEGER NOT NULL,
+    friend_user_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY(user_id, friend_user_id)
+  );
+  CREATE TABLE IF NOT EXISTS friend_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_user_id INTEGER NOT NULL,
+    to_user_id INTEGER NOT NULL,
+    message TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`);
+
+function genServerFriendCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const seg = () => Array.from({ length: 4 }, () => chars[crypto.randomInt(chars.length)]).join('');
+  return `HN-${seg()}-${seg()}`;
+}
+
+function ensureUserFriendCode(userId, preferredCode = '') {
+  const row = db.prepare('SELECT friend_code FROM users WHERE id = ?').get(userId);
+  if (row && row.friend_code && /^HN-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(row.friend_code)) {
+    return row.friend_code;
+  }
+  const pref = String(preferredCode || '').trim().toUpperCase();
+  if (/^HN-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(pref)) {
+    const taken = db.prepare('SELECT id FROM users WHERE friend_code = ? AND id != ?').get(pref, userId);
+    if (!taken) {
+      db.prepare('UPDATE users SET friend_code = ? WHERE id = ?').run(pref, userId);
+      return pref;
+    }
+  }
+  for (let i = 0; i < 10; i++) {
+    const c = genServerFriendCode();
+    const taken = db.prepare('SELECT id FROM users WHERE friend_code = ?').get(c);
+    if (!taken) {
+      db.prepare('UPDATE users SET friend_code = ? WHERE id = ?').run(c, userId);
+      return c;
+    }
+  }
+  return genServerFriendCode();
+}
+
+function queuePendingAdminPatch(userId, patch) {
+  const row = db.prepare('SELECT pending_admin_patch FROM users WHERE id = ?').get(userId);
+  let cur = {};
+  try { cur = row?.pending_admin_patch ? JSON.parse(row.pending_admin_patch) : {}; } catch (_) { cur = {}; }
+  if (patch.addLevels > 0) cur.addLevels = (Number(cur.addLevels) || 0) + Number(patch.addLevels);
+  if (patch.setChapter !== undefined && patch.setChapter !== null) cur.setChapter = Number(patch.setChapter);
+  db.prepare('UPDATE users SET pending_admin_patch = ? WHERE id = ?').run(JSON.stringify(cur), userId);
+}
+
+function consumePendingAdminPatch(userId, saveObj) {
+  const row = db.prepare('SELECT pending_admin_patch FROM users WHERE id = ?').get(userId);
+  if (!row || !row.pending_admin_patch) return null;
+  let patch = null;
+  try { patch = JSON.parse(row.pending_admin_patch); } catch (_) { patch = null; }
+  db.prepare(`UPDATE users SET pending_admin_patch = '' WHERE id = ?`).run(userId);
+  if (!patch || (!patch.addLevels && !patch.setChapter)) return null;
+  const applied = {};
+  if (patch.addLevels > 0 && saveObj?.player?.skills && typeof saveObj.player.skills === 'object') {
+    const skKeys = Object.keys(saveObj.player.skills);
+    if (skKeys.length > 0) {
+      for (let i = 0; i < patch.addLevels; i++) {
+        const sk = saveObj.player.skills[skKeys[i % skKeys.length]];
+        if (!sk) continue;
+        sk.lv = (Number(sk.lv) || 1) + 1;
+        if (sk.lv > (Number(sk.cap) || 20)) sk.cap = sk.lv;
+      }
+      applied.addLevels = patch.addLevels;
+      applied.skills = saveObj.player.skills;
+    }
+  }
+  if (patch.setChapter >= 1 && patch.setChapter <= 25) {
+    saveObj.storyCh = patch.setChapter;
+    if (!saveObj.world || typeof saveObj.world !== 'object') saveObj.world = {};
+    if (patch.setChapter >= 4) saveObj.world.blackMarketUnlocked = true;
+    if (patch.setChapter < 10) saveObj.storyDone = false;
+    applied.setChapter = patch.setChapter;
+    applied.storyCh = patch.setChapter;
+  }
+  return Object.keys(applied).length > 0 ? applied : null;
+}
 try { db.exec(`ALTER TABLE users ADD COLUMN starter_chest_claimed INTEGER NOT NULL DEFAULT 0`); } catch (_) {}
 try { db.exec(`ALTER TABLE users ADD COLUMN account_meta TEXT NOT NULL DEFAULT '{}'`); } catch (_) {}
 try { db.exec(`ALTER TABLE guilds ADD COLUMN slogan TEXT NOT NULL DEFAULT 'Đoàn kết chinh phục Vết Nứt!'`); } catch (_) {}
@@ -428,6 +524,18 @@ function isUserAdmin(user) {
   const row = db.prepare('SELECT role, username FROM users WHERE id = ?').get(user.id);
   if (!row) return false;
   return row.role === 'admin' || ADMIN_USER_SET.has(String(row.username || '').toLowerCase());
+}
+
+function getUserRole(user) {
+  if (!user) return 'user';
+  if (isUserAdmin(user)) return 'admin';
+  if (user.role === 'development') return 'development';
+  const row = db.prepare('SELECT role FROM users WHERE id = ?').get(user.id);
+  return row?.role === 'development' ? 'development' : 'user';
+}
+
+function isUserDev(user) {
+  return getUserRole(user) === 'development';
 }
 
 // ==================== 2. BẢO MẬT MẬT KHẨU & TOKEN ====================
@@ -778,8 +886,11 @@ app.post('/api/auth/login', (req, res) => {
   const isDesktop = req.headers['x-client-mode'] === 'desktop';
   res.json({
     ok: true,
+    userId: user.id,
     maskedAccount: maskAccountName(user.username),
+    role: getUserRole(user),
     isAdmin: isUserAdmin(user),
+    isDev: isUserDev(user),
     starterChestClaimed: Boolean(user.starter_chest_claimed),
     accountMeta: parseAccountMeta(user.account_meta),
     createdAt: user.created_at || '',
@@ -821,9 +932,13 @@ app.post('/api/auth/change-password', authRequired, (req, res) => {
 app.get('/api/auth/me', authRequired, (req, res) => {
   const uRow = db.prepare('SELECT created_at, role, username, starter_chest_claimed, account_meta FROM users WHERE id = ?').get(req.user.id);
   const save = db.prepare('SELECT char_name, race, day, total_lv, story_ch, silver, updated_at FROM saves WHERE user_id = ?').get(req.user.id);
+  const uObj = { id: req.user.id, role: uRow?.role, username: uRow?.username };
   res.json({
+    userId: req.user.id,
     maskedAccount: maskAccountName(req.user.username),
-    isAdmin: isUserAdmin({ id: req.user.id, role: uRow?.role, username: uRow?.username }),
+    role: getUserRole(uObj),
+    isAdmin: isUserAdmin(uObj),
+    isDev: isUserDev(uObj),
     starterChestClaimed: Boolean(uRow?.starter_chest_claimed),
     accountMeta: parseAccountMeta(uRow?.account_meta),
     createdAt: uRow?.created_at || '',
@@ -1128,6 +1243,15 @@ app.post('/api/admin/buff-level', authRequired, adminRequired, (req, res) => {
   const newJson = JSON.stringify(saveObj);
   db.prepare(`UPDATE saves SET total_lv = ?, save_json = ?, updated_at = datetime('now') WHERE user_id = ?`).run(newTotalLv, newJson, userId);
   cloudSyncSaveByUserId(userId);
+  if (userId !== req.user.id) {
+    queuePendingAdminPatch(userId, { addLevels: levels });
+    io.emit('admin:player_patch', {
+      userId,
+      addLevels: levels,
+      newTotalLv,
+      message: `👑 Admin đã buff +${levels} Level cho bạn (Tổng Lv mới: ${newTotalLv})!`
+    });
+  }
   res.json({
     ok: true,
     targetUsername: u.username,
@@ -1136,6 +1260,272 @@ app.post('/api/admin/buff-level', authRequired, adminRequired, (req, res) => {
     newTotalLv,
     ...(userId === req.user.id ? { skills: saveObj.player.skills } : {})
   });
+});
+
+app.post('/api/admin/set-chapter', authRequired, adminRequired, (req, res) => {
+  const userId = parseInt(req.body.userId, 10);
+  const u = db.prepare('SELECT id, username FROM users WHERE id = ?').get(userId);
+  if (!u) return res.status(404).json({ error: 'Không tìm thấy tài khoản!' });
+  const row = db.prepare('SELECT story_ch, save_json FROM saves WHERE user_id = ?').get(userId);
+  if (!row || !row.save_json) {
+    return res.status(400).json({ error: `Tài khoản ${u.username} chưa có Cloud Save! Hãy lưu lên Cloud trước.` });
+  }
+  let saveObj;
+  try { saveObj = JSON.parse(row.save_json); } catch (_) {
+    return res.status(500).json({ error: 'Dữ liệu save bị lỗi!' });
+  }
+  const oldChapter = Math.max(1, Number(saveObj.storyCh || row.story_ch || 1));
+  let newChapter;
+  if (req.body.chapter !== undefined && req.body.chapter !== null && req.body.chapter !== '') {
+    newChapter = Math.max(1, Math.min(25, parseInt(req.body.chapter, 10) || oldChapter));
+  } else {
+    const delta = parseInt(req.body.delta, 10) || 1;
+    newChapter = Math.max(1, Math.min(25, oldChapter + delta));
+  }
+  saveObj.storyCh = newChapter;
+  if (!saveObj.world || typeof saveObj.world !== 'object') saveObj.world = {};
+  if (newChapter >= 4) saveObj.world.blackMarketUnlocked = true;
+  if (newChapter < 10) saveObj.storyDone = false;
+  const newJson = JSON.stringify(saveObj);
+  db.prepare(`UPDATE saves SET story_ch = ?, save_json = ?, updated_at = datetime('now') WHERE user_id = ?`).run(newChapter, newJson, userId);
+  cloudSyncSaveByUserId(userId);
+  if (userId !== req.user.id) {
+    queuePendingAdminPatch(userId, { setChapter: newChapter });
+    io.emit('admin:player_patch', {
+      userId,
+      setChapter: newChapter,
+      message: `👑 Admin đã chuyển bạn sang Chương ${newChapter}!`
+    });
+  }
+  res.json({
+    ok: true,
+    targetUsername: u.username,
+    isSelf: userId === req.user.id,
+    oldChapter,
+    newChapter
+  });
+});
+
+app.post('/api/auth/ack-admin-patch', authRequired, (req, res) => {
+  db.prepare(`UPDATE users SET pending_admin_patch = '' WHERE id = ?`).run(req.user.id);
+  res.json({ ok: true });
+});
+
+app.post('/api/chat', authRequired, (req, res) => {
+  const msg = String(req.body?.message || '').trim().slice(0, 220);
+  if (!msg) return res.status(400).json({ error: 'Nội dung tin nhắn không được trống!' });
+  const save = db.prepare('SELECT char_name, race, loc FROM saves WHERE user_id = ?').get(req.user.id);
+  const senderName = String(req.body?.charName || save?.char_name || req.user.username || 'Lữ Khách').slice(0, 32);
+  const race = String(req.body?.race || save?.race || 'human');
+  const loc = String(req.body?.loc || save?.loc || 'frontier');
+  const info = db.prepare(`
+    INSERT INTO world_chat (user_id, sender_name, race, loc, message)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(req.user.id, senderName, race, loc, msg);
+  const chatObj = {
+    id: Number(info.lastInsertRowid),
+    sender_name: senderName,
+    race,
+    loc,
+    message: msg,
+    created_at: new Date().toISOString()
+  };
+  io.emit('chat:new', chatObj);
+  res.json({ ok: true, chat: chatObj });
+});
+
+// ==================== 6F. HỆ THỐNG BẠN BÈ ONLINE (KẾT BẠN BẰNG MÃ HN-XXXX-XXXX / TÊN, CHẤP NHẬN, NHẮN TIN) ====================
+function getFriendsPayloadForUser(userId, preferredCode = '') {
+  const myCode = ensureUserFriendCode(userId, preferredCode);
+  const incoming = db.prepare(`
+    SELECT fr.id AS req_id, fr.from_user_id AS user_id, fr.created_at,
+           u.username, u.friend_code, s.char_name, s.race, s.loc, s.total_lv
+    FROM friend_requests fr
+    JOIN users u ON u.id = fr.from_user_id
+    LEFT JOIN saves s ON s.user_id = fr.from_user_id
+    WHERE fr.to_user_id = ? AND fr.status = 'pending'
+    ORDER BY fr.id DESC
+  `).all(userId).map(r => ({
+    reqId: r.req_id,
+    userId: r.user_id,
+    code: ensureUserFriendCode(r.user_id),
+    name: r.char_name || r.username,
+    username: r.username,
+    race: r.race || 'human',
+    loc: r.loc || 'frontier',
+    totalLv: r.total_lv || 15,
+    dir: 'in',
+    createdAt: r.created_at
+  }));
+
+  const outgoing = db.prepare(`
+    SELECT fr.id AS req_id, fr.to_user_id AS user_id, fr.created_at,
+           u.username, u.friend_code, s.char_name, s.race, s.loc, s.total_lv
+    FROM friend_requests fr
+    JOIN users u ON u.id = fr.to_user_id
+    LEFT JOIN saves s ON s.user_id = fr.to_user_id
+    WHERE fr.from_user_id = ? AND fr.status = 'pending'
+    ORDER BY fr.id DESC
+  `).all(userId).map(r => ({
+    reqId: r.req_id,
+    userId: r.user_id,
+    code: ensureUserFriendCode(r.user_id),
+    name: r.char_name || r.username,
+    username: r.username,
+    race: r.race || 'human',
+    loc: r.loc || 'frontier',
+    totalLv: r.total_lv || 15,
+    dir: 'out',
+    createdAt: r.created_at
+  }));
+
+  const friends = db.prepare(`
+    SELECT uf.friend_user_id AS user_id, uf.created_at,
+           u.username, u.friend_code, s.char_name, s.race, s.loc, s.total_lv
+    FROM user_friends uf
+    JOIN users u ON u.id = uf.friend_user_id
+    LEFT JOIN saves s ON s.user_id = uf.friend_user_id
+    WHERE uf.user_id = ?
+    ORDER BY uf.created_at DESC
+  `).all(userId).map(r => ({
+    userId: r.user_id,
+    code: ensureUserFriendCode(r.user_id),
+    name: r.char_name || r.username,
+    username: r.username,
+    race: r.race || 'human',
+    loc: r.loc || 'frontier',
+    totalLv: r.total_lv || 15,
+    createdAt: r.created_at
+  }));
+
+  return { ok: true, myCode, incoming, outgoing, friends };
+}
+
+app.post('/api/friends/state', authRequired, (req, res) => {
+  const pref = String(req.body?.preferredCode || '').trim();
+  res.json(getFriendsPayloadForUser(req.user.id, pref));
+});
+
+app.get('/api/friends/state', authRequired, (req, res) => {
+  res.json(getFriendsPayloadForUser(req.user.id));
+});
+
+app.post('/api/friends/request', authRequired, (req, res) => {
+  const raw = String(req.body?.target || req.body?.code || '').trim();
+  if (!raw) return res.status(400).json({ error: 'Vui lòng nhập Mã Bạn Bè (HN-XXXX-XXXX) hoặc Tên tài khoản!' });
+  ensureUserFriendCode(req.user.id, req.body?.myCode || '');
+  const upper = raw.toUpperCase();
+  let target = null;
+  if (/^HN-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(upper)) {
+    target = db.prepare('SELECT id, username, friend_code FROM users WHERE UPPER(friend_code) = ?').get(upper);
+  }
+  if (!target) {
+    target = db.prepare('SELECT id, username, friend_code FROM users WHERE LOWER(username) = LOWER(?)').get(raw);
+  }
+  if (!target) {
+    const sv = db.prepare('SELECT user_id FROM saves WHERE LOWER(char_name) = LOWER(?)').get(raw);
+    if (sv) target = db.prepare('SELECT id, username, friend_code FROM users WHERE id = ?').get(sv.user_id);
+  }
+  if (!target) {
+    return res.status(404).json({ error: `Không tìm thấy người chơi [${raw}]! Hãy bảo bạn bè đăng nhập Online & mở mục Bạn Hữu ít nhất 1 lần để đồng bộ mã.` });
+  }
+  if (target.id === req.user.id) {
+    return res.status(400).json({ error: 'Không thể tự gửi lời mời kết bạn cho chính mình!' });
+  }
+  const already = db.prepare('SELECT 1 FROM user_friends WHERE user_id = ? AND friend_user_id = ?').get(req.user.id, target.id);
+  if (already) return res.status(409).json({ error: 'Hai bạn đã là bạn hữu rồi!' });
+
+  const mySave = db.prepare('SELECT char_name FROM saves WHERE user_id = ?').get(req.user.id);
+  const myName = mySave?.char_name || req.user.username;
+
+  // Nếu đối phương đã gửi lời mời trước -> tự động kết bạn luôn!
+  const reverse = db.prepare(`SELECT id FROM friend_requests WHERE from_user_id = ? AND to_user_id = ? AND status = 'pending'`).get(target.id, req.user.id);
+  if (reverse) {
+    db.prepare(`DELETE FROM friend_requests WHERE id = ?`).run(reverse.id);
+    db.prepare(`INSERT OR IGNORE INTO user_friends (user_id, friend_user_id) VALUES (?, ?)`).run(req.user.id, target.id);
+    db.prepare(`INSERT OR IGNORE INTO user_friends (user_id, friend_user_id) VALUES (?, ?)`).run(target.id, req.user.id);
+    io.emit('friends:update', {
+      userIds: [req.user.id, target.id],
+      notifyUserId: target.id,
+      text: `🤝 [${myName}] đã chấp nhận kết bạn với bạn!`
+    });
+    return res.json({ ok: true, autoAccepted: true, targetName: target.username, state: getFriendsPayloadForUser(req.user.id) });
+  }
+
+  const dup = db.prepare(`SELECT id FROM friend_requests WHERE from_user_id = ? AND to_user_id = ? AND status = 'pending'`).get(req.user.id, target.id);
+  if (dup) return res.status(409).json({ error: 'Bạn đã gửi lời mời tới người này rồi, đang chờ phản hồi!' });
+
+  db.prepare(`INSERT OR REPLACE INTO friend_requests (from_user_id, to_user_id, status, created_at) VALUES (?, ?, 'pending', datetime('now'))`).run(req.user.id, target.id);
+  io.emit('friends:update', {
+    userIds: [req.user.id, target.id],
+    notifyUserId: target.id,
+    text: `📨 [${myName}] vừa gửi lời mời kết bạn cho bạn! Mở mục Bạn Hữu → Lời Mời để chấp nhận.`
+  });
+  res.json({ ok: true, targetName: target.username, state: getFriendsPayloadForUser(req.user.id) });
+});
+
+app.post('/api/friends/respond', authRequired, (req, res) => {
+  const reqId = parseInt(req.body?.reqId, 10);
+  const action = String(req.body?.action || '').trim();
+  const row = db.prepare(`SELECT * FROM friend_requests WHERE id = ? AND to_user_id = ? AND status = 'pending'`).get(reqId, req.user.id);
+  if (!row) return res.status(404).json({ error: 'Lời mời không tồn tại hoặc đã được xử lý!' });
+
+  const mySave = db.prepare('SELECT char_name FROM saves WHERE user_id = ?').get(req.user.id);
+  const myName = mySave?.char_name || req.user.username;
+
+  if (action === 'accept') {
+    db.prepare(`DELETE FROM friend_requests WHERE id = ?`).run(row.id);
+    db.prepare(`INSERT OR IGNORE INTO user_friends (user_id, friend_user_id) VALUES (?, ?)`).run(req.user.id, row.from_user_id);
+    db.prepare(`INSERT OR IGNORE INTO user_friends (user_id, friend_user_id) VALUES (?, ?)`).run(row.from_user_id, req.user.id);
+    io.emit('friends:update', {
+      userIds: [req.user.id, row.from_user_id],
+      notifyUserId: row.from_user_id,
+      text: `🤝 [${myName}] đã đồng ý lời mời kết bạn của bạn!`
+    });
+  } else {
+    db.prepare(`DELETE FROM friend_requests WHERE id = ?`).run(row.id);
+    io.emit('friends:update', { userIds: [req.user.id, row.from_user_id] });
+  }
+  res.json({ ok: true, state: getFriendsPayloadForUser(req.user.id) });
+});
+
+app.post('/api/friends/remove', authRequired, (req, res) => {
+  const friendUserId = parseInt(req.body?.friendUserId, 10);
+  if (!friendUserId) return res.status(400).json({ error: 'Thiếu ID bạn bè!' });
+  db.prepare(`DELETE FROM user_friends WHERE (user_id = ? AND friend_user_id = ?) OR (user_id = ? AND friend_user_id = ?)`).run(req.user.id, friendUserId, friendUserId, req.user.id);
+  io.emit('friends:update', { userIds: [req.user.id, friendUserId] });
+  res.json({ ok: true, state: getFriendsPayloadForUser(req.user.id) });
+});
+
+app.get('/api/friends/chat/:friendUserId', authRequired, (req, res) => {
+  const fid = parseInt(req.params.friendUserId, 10);
+  const msgs = db.prepare(`
+    SELECT id, from_user_id, to_user_id, message, created_at
+    FROM friend_messages
+    WHERE (from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?)
+    ORDER BY id DESC LIMIT 50
+  `).all(req.user.id, fid, fid, req.user.id).reverse();
+  res.json({ ok: true, messages: msgs });
+});
+
+app.post('/api/friends/chat', authRequired, (req, res) => {
+  const fid = parseInt(req.body?.friendUserId, 10);
+  const msg = String(req.body?.message || '').trim().slice(0, 200);
+  if (!fid || !msg) return res.status(400).json({ error: 'Tin nhắn không hợp lệ!' });
+  const isFr = db.prepare('SELECT 1 FROM user_friends WHERE user_id = ? AND friend_user_id = ?').get(req.user.id, fid);
+  if (!isFr) return res.status(403).json({ error: 'Hai bạn chưa kết bạn với nhau!' });
+  const info = db.prepare(`INSERT INTO friend_messages (from_user_id, to_user_id, message) VALUES (?, ?, ?)`).run(req.user.id, fid, msg);
+  const mySave = db.prepare('SELECT char_name FROM saves WHERE user_id = ?').get(req.user.id);
+  const chatObj = {
+    id: Number(info.lastInsertRowid),
+    from_user_id: req.user.id,
+    to_user_id: fid,
+    senderName: mySave?.char_name || req.user.username,
+    message: msg,
+    created_at: new Date().toISOString()
+  };
+  io.emit('friends:chat', chatObj);
+  res.json({ ok: true, chat: chatObj });
 });
 
 app.post('/api/giftcode/redeem', authRequired, (req, res) => {
@@ -1217,7 +1607,8 @@ app.post('/api/admin/broadcast', authRequired, adminRequired, (req, res) => {
 
 app.post('/api/admin/set-role', authRequired, adminRequired, (req, res) => {
   const targetUserId = parseInt(req.body.userId, 10);
-  const newRole = req.body.role === 'admin' ? 'admin' : 'user';
+  const rawRole = String(req.body.role || 'user').trim().toLowerCase();
+  const newRole = (rawRole === 'admin' || rawRole === 'development') ? rawRole : 'user';
   if (targetUserId === req.user.id && newRole !== 'admin') {
     return res.status(400).json({ error: 'Không thể tự gỡ quyền Admin của chính mình!' });
   }
@@ -1275,6 +1666,7 @@ app.post('/api/save', authRequired, (req, res) => {
   if (!G || !G.player || !G.world) {
     return res.status(400).json({ error: 'Dữ liệu Save không hợp lệ!' });
   }
+  const adminPatchApplied = consumePendingAdminPatch(req.user.id, G);
   const p = G.player;
   const totalLv = Object.values(p.skills || {}).reduce((acc, sk) => acc + (Number(sk.lv) || 1), 0);
   const saveStr = JSON.stringify(G);
@@ -1309,7 +1701,7 @@ app.post('/api/save', authRequired, (req, res) => {
   );
   cloudSyncSaveByUserId(req.user.id);
 
-  res.json({ ok: true, totalLv, updatedAt: new Date().toISOString() });
+  res.json({ ok: true, totalLv, updatedAt: new Date().toISOString(), ...(adminPatchApplied ? { adminPatchApplied } : {}) });
 });
 
 app.get('/api/leaderboard', (req, res) => {

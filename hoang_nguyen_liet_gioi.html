@@ -861,7 +861,7 @@
     <div class="max-w-7xl mx-auto flex flex-col gap-4 pb-8">
       <div class="gold-frame rounded-lg p-4 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-3.5">
-          <img src="assets/sprites/human_male_pixel.png" alt="Hoang Nguyên Liệt Giới" class="w-12 h-12 rounded-xl shrink-0 shadow-lg border border-amber-400/35 bg-[#121628] object-contain p-1" style="image-rendering:pixelated;" />
+          <img src="icon.png" alt="Hoang Nguyên Liệt Giới" class="w-12 h-12 rounded-xl shrink-0 shadow-lg border border-amber-400/50 bg-[#121628] object-cover" />
           <div>
             <div class="text-[11px] font-mono uppercase tracking-[0.22em] text-amber-400">Vết Nứt Cổ Đại — Hardcore Sandbox RPG</div>
             <h1 class="text-2xl sm:text-3xl font-bold font-story text-amber-100 mt-0.5">HOANG NGUYÊN LIỆT GIỚI</h1>
@@ -2398,7 +2398,7 @@ function spawnUltimateFullscreenVFX(heroName = 'Anh Hùng', raceName = 'Hoang Ng
   const p = G?.player || { race: 'human', gender: 'male' };
   const ra = typeof getRaceAssetPaths === 'function'
     ? getRaceAssetPaths(p.race || 'human', p.gender || 'male')
-    : { portrait: 'assets/sprites/human_male_portrait.png?v=2', sprite: 'assets/sprites/human_male_pixel.png' };
+    : { portrait: resolveSpriteUrl('assets/sprites/race_human_male_portrait.png?v=2'), sprite: resolveSpriteUrl('assets/sprites/race_human_male_sprite.png') };
   const sk = typeof getEquippedSkinObj === 'function' ? getEquippedSkinObj() : null;
   const matchRace = sk && (!sk.raceId || sk.raceId === 'all' || sk.raceId === p.race);
   const portraitSrc = (matchRace && sk.portraitData) ? sk.portraitData : ra.portrait;
@@ -5623,6 +5623,7 @@ function triggerSurvivalDeath(reason) {
 function spendAP(cost = 1, virtualMins = null) {
   // V2.0: Thay thế AP cũ bằng Thanh Thể Lực Nghề Nghiệp (workEnergy 0-100) + Thời gian ảo theo hành động!
   if (!G) return false;
+  if (typeof isDevMode === 'function' && isDevMode()) return true;
   if (!Number.isFinite(Number(G.workEnergy))) G.workEnergy = 100;
   const eCost = Math.max(0, Math.round(cost * 8));
   if (eCost > 0 && G.workEnergy < eCost) {
@@ -11331,6 +11332,7 @@ function addSilver(amount) {
 }
 
 function spendSilver(cost) {
+  if (typeof isDevMode === 'function' && isDevMode()) return true;
   const cur = ensureSilverInt();
   const c = Math.max(0, Math.round(Number(cost) || 0));
   if (cur < c) return false;
@@ -11408,6 +11410,7 @@ const PET_RARITIES = {
 };
 
 function isGachaUnlocked() {
+  if (typeof isDevMode === 'function' && isDevMode()) return true;
   if (!G || !G.player) return false;
   return (G.storyCh >= 5 || !!G.storyDone);
 }
@@ -13740,7 +13743,7 @@ function renderDungeonModal(el) {
 function enterDungeon(did) {
   const d = DUNGEONS.find(x => x.id === did);
   if (!d) return;
-  if (getPlayerTotalLv() < d.reqLv) return toast(`Cần Tổng Cấp ${d.reqLv} để vào ${d.name}!`, 'red');
+  if (!(typeof isDevMode === 'function' && isDevMode()) && getPlayerTotalLv() < d.reqLv) return toast(`Cần Tổng Cấp ${d.reqLv} để vào ${d.name}!`, 'red');
   closeModal();
   addLog(`🏯 Bạn bước vào Bí Cảnh [${d.name}] đối đầu ${d.enemies.length} kẻ địch tinh nhuệ!`, 'dmg');
   if (!spendAP(d.ap)) return;
@@ -14157,9 +14160,10 @@ function getLocalWorldBoss() {
 }
 
 function startWorldBossRaid() {
-  if (getPlayerTotalLv() < 32) return toast('🔒 Boss Thế Giới chỉ mở khóa khi đạt Tổng Cấp Lv.32!', 'red');
+  const devOn = typeof isDevMode === 'function' && isDevMode();
+  if (!devOn && getPlayerTotalLv() < 32) return toast('🔒 Boss Thế Giới chỉ mở khóa khi đạt Tổng Cấp Lv.32!', 'red');
   ensureDailyState();
-  if ((G.daily.raids || 0) >= 3) return toast('Bạn đã hết 3 lượt Đột Kích Boss hôm nay!', 'amber');
+  if (!devOn && (G.daily.raids || 0) >= 3) return toast('Bạn đã hết 3 lượt Đột Kích Boss hôm nay!', 'amber');
   if (combatState) return toast('Đang trong trận chiến!', 'red');
   if (!G || !G.player) return;
   if (G.inPrison) return toast('Đang bị giam trong ngục, không thể đột kích Boss!', 'red');
@@ -14189,7 +14193,7 @@ function startWorldBossRaid() {
 
 function renderWorldBossModal(el) {
   const curLv = getPlayerTotalLv();
-  if (curLv < 32) {
+  if (!(typeof isDevMode === 'function' && isDevMode()) && curLv < 32) {
     el.innerHTML = `<div class="gold-frame rounded-xl p-6 text-center space-y-2 max-w-md mx-auto"><div class="text-3xl">🔒</div><div class="font-display font-bold text-amber-200">Boss Thế Giới Mở Ở Tổng Cấp Lv.32</div><div class="text-xs text-slate-300">Sức mạnh của Boss Thế Giới (Lv.45–75) quá vượt trội với tân thủ. Hiện tại: <strong class="text-rose-300">Lv.${curLv}/32</strong>.</div></div>`;
     return;
   }
@@ -14645,6 +14649,161 @@ function updateOnlineBadges() {
       ? `🌐 ${label} (Cloud Ready)`
       : `🌐 Đăng Nhập / Cloud Save`;
   }
+  if (typeof syncDevFloatingButton === 'function') syncDevFloatingButton();
+}
+
+window._adminDevTestEnabled = false;
+function isDevMode() {
+  if (typeof onlineState === 'undefined' || !onlineState) return false;
+  if (onlineState.loggedIn && (onlineState.isDev || onlineState.role === 'development')) return true;
+  if (onlineState.loggedIn && onlineState.isAdmin && window._adminDevTestEnabled) return true;
+  return false;
+}
+
+function toggleAdminDevTestMode() {
+  if (!onlineState?.loggedIn || !onlineState.isAdmin) return toast('Chỉ Admin mới bật/tắt được Dev Test Mode!', 'red');
+  window._adminDevTestEnabled = !window._adminDevTestEnabled;
+  syncDevFloatingButton();
+  if (G) renderAll();
+  toast(window._adminDevTestEnabled ? '🛠 Đã BẬT Chế Độ Development (Test mọi thứ không cần điều kiện)!' : 'Đã TẮT Chế Độ Development.', window._adminDevTestEnabled ? 'green' : 'amber');
+  if (activeModal === 'online' && onlineTab === 'admin') renderOnlineModal(document.getElementById('modal-body'), true);
+}
+
+function syncDevFloatingButton() {
+  if (typeof document === 'undefined' || !document.body) return;
+  let btn = document.getElementById('dev-sandbox-fab');
+  if (!isDevMode()) {
+    if (btn) btn.remove();
+    return;
+  }
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = 'dev-sandbox-fab';
+    btn.type = 'button';
+    btn.onclick = () => openDevSandboxModal();
+    btn.className = 'fixed bottom-3 left-3 z-[55] px-3 py-1.5 rounded-lg bg-cyan-950/95 border-2 border-cyan-400 text-cyan-200 text-xs font-mono font-extrabold shadow-lg hover:bg-cyan-900 cursor-pointer flex items-center gap-1.5';
+    btn.innerHTML = '<span>🛠</span><span>DEV TEST</span>';
+    document.body.appendChild(btn);
+  }
+}
+
+function devJumpChapter(ch) {
+  if (!isDevMode() || !G) return toast('Cần vào nhân vật trước!', 'amber');
+  const nextCh = Math.max(1, Math.min(25, parseInt(ch, 10) || ((G.storyCh || 1) + 1)));
+  G.storyCh = nextCh;
+  if (!G.world) G.world = {};
+  if (nextCh >= 4) G.world.blackMarketUnlocked = true;
+  if (nextCh < 10) G.storyDone = false;
+  saveToStorage(); renderAll();
+  toast(`🛠 [DEV] Đã nhảy tới Chương ${nextCh}!`, 'green');
+  openDevSandboxModal();
+}
+
+function devBuffLevels(lvAdd = 10) {
+  if (!isDevMode() || !G || !G.player?.skills) return toast('Cần vào nhân vật trước!', 'amber');
+  const keys = Object.keys(G.player.skills);
+  for (let i = 0; i < lvAdd; i++) {
+    const sk = G.player.skills[keys[i % keys.length]];
+    if (!sk) continue;
+    sk.lv = (Number(sk.lv) || 1) + 1;
+    if (sk.lv > (Number(sk.cap) || 20)) sk.cap = sk.lv;
+  }
+  if (typeof recalcStats === 'function') recalcStats();
+  saveToStorage(); renderAll();
+  toast(`🛠 [DEV] +${lvAdd} Tổng Cấp (Hiện tại: Lv.${getPlayerTotalLv()})!`, 'green');
+  openDevSandboxModal();
+}
+
+function devGrantCurrencies() {
+  if (!isDevMode() || !G || !G.player) return toast('Cần vào nhân vật trước!', 'amber');
+  G.player.silver = (G.player.silver || 0) + 100000;
+  G.player.ruby = (G.player.ruby || 0) + 500;
+  G.gachaTickets = (G.gachaTickets || 0) + 50;
+  if (typeof econEnsureState === 'function') {
+    econEnsureState();
+    G.economy.emeraldLots.push({ lifeId: Math.max(0, (G.economy.lifeId || 1) - 1), amount: 500, createdAt: new Date().toISOString() });
+  }
+  if (typeof getAccountMeta === 'function' && typeof saveAccountMeta === 'function') {
+    const am = getAccountMeta();
+    am.soulShards = (am.soulShards || 0) + 500;
+    saveAccountMeta(am);
+  }
+  saveToStorage(); renderAll();
+  toast('🛠 [DEV] Đã bơm +100.000 Bạc, +500 Ruby, +500 Ngọc Lục Bảo, +500 Kim Cương & +50 Vé!', 'green');
+  openDevSandboxModal();
+}
+
+function devFullHeal() {
+  if (!isDevMode() || !G || !G.player) return toast('Cần vào nhân vật trước!', 'amber');
+  G.player.hp = G.player.maxHp;
+  G.player.sta = G.player.maxSta;
+  G.player.hunger = 100;
+  G.player.thirst = 100;
+  G.workEnergy = 100;
+  if (combatState?.allies) combatState.allies.forEach(a => { a.hp = a.maxHp; a.sta = a.maxSta || 100; });
+  saveToStorage(); renderAll();
+  toast('🛠 [DEV] Đã hồi 100% HP / STA / No / Khát / Thể Lực Nghề!', 'green');
+}
+
+function devInstantWinCombat() {
+  if (!isDevMode()) return;
+  if (!combatState) return toast('Hiện không ở trong trận chiến!', 'amber');
+  (combatState.enemies || []).forEach(e => { e.hp = 0; });
+  closeModal();
+  if (typeof checkCombatEnd === 'function') checkCombatEnd();
+  renderAll();
+  toast('🛠 [DEV] Đã tiêu diệt toàn bộ kẻ địch trong trận!', 'green');
+}
+
+function openDevSandboxModal() {
+  if (!isDevMode()) return toast('Chỉ tài khoản Development hoặc Admin bật Dev Mode mới dùng được!', 'red');
+  const overlay = document.getElementById('modal-overlay');
+  const title = document.getElementById('modal-title');
+  const body = document.getElementById('modal-body');
+  if (!overlay || !title || !body) return;
+  activeModal = 'dev';
+  title.innerHTML = '🛠 BẢNG CÔNG CỤ DEVELOPMENT — TEST KHÔNG CẦN ĐIỀU KIỆN';
+  const curCh = G?.storyCh || 1;
+  const curLv = G ? getPlayerTotalLv() : 0;
+  body.innerHTML = `
+    <div class="space-y-3">
+      <div class="p-3 rounded-lg bg-cyan-950/40 border border-cyan-500/50 text-xs text-cyan-100">
+        <strong>Chức vụ Development đang hoạt động:</strong> Miễn phí 100% Bạc / Ruby / Ngọc / Kim Cương / Vé Gacha / Thể Lực Nghề; mở khóa sẵn mọi Bí Cảnh, Boss Thế Giới, Hậu Cung Gacha & Triệu Hồi không cần điều kiện!
+      </div>
+      ${G ? `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="panel rounded-lg p-3 space-y-2">
+            <div class="text-xs font-bold text-amber-200">📖 Chương Cốt Truyện (Hiện tại: Ch.${curCh})</div>
+            <div class="flex flex-wrap gap-1.5 items-center">
+              <button onclick="devJumpChapter(${Math.min(25, curCh + 1)})" class="px-2.5 py-1.5 rounded btn-primary text-xs font-bold">+1 Chương</button>
+              <input id="dev-ch-inp" type="number" min="1" max="25" value="${curCh}" class="w-16 bg-[#0a0d14] border border-white/15 rounded px-2 py-1 text-xs font-mono text-white"/>
+              <button onclick="devJumpChapter(document.getElementById('dev-ch-inp').value)" class="px-2.5 py-1.5 rounded btn-act text-xs text-cyan-300 font-bold">Nhảy Tới Chương</button>
+            </div>
+          </div>
+          <div class="panel rounded-lg p-3 space-y-2">
+            <div class="text-xs font-bold text-emerald-200">⬆ Tăng Cấp & Sinh Tồn (Hiện tại: Lv.${curLv})</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="devBuffLevels(10)" class="px-2.5 py-1.5 rounded bg-emerald-950/80 border border-emerald-500/60 text-emerald-300 text-xs font-bold">+10 Lv</button>
+              <button onclick="devBuffLevels(50)" class="px-2.5 py-1.5 rounded bg-emerald-950/80 border border-emerald-500/60 text-emerald-200 text-xs font-bold">+50 Lv</button>
+              <button onclick="devFullHeal()" class="px-2.5 py-1.5 rounded btn-act text-xs text-sky-300 font-bold">💚 Hồi Full 100%</button>
+            </div>
+          </div>
+          <div class="panel rounded-lg p-3 space-y-2">
+            <div class="text-xs font-bold text-amber-300">💰 Tài Nguyên & Gacha</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="devGrantCurrencies()" class="px-3 py-1.5 rounded btn-primary text-xs font-bold">🎁 Bơm Tiền & 50 Vé</button>
+            </div>
+          </div>
+          <div class="panel rounded-lg p-3 space-y-2">
+            <div class="text-xs font-bold text-rose-300">⚔ Test Chiến Đấu</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="devInstantWinCombat()" class="px-3 py-1.5 rounded bg-rose-950/80 border border-rose-500/60 text-rose-200 text-xs font-bold">⚡ Thắng Trận Ngay</button>
+            </div>
+          </div>
+        </div>
+      ` : '<div class="text-xs text-slate-400 text-center py-4">Hãy vào nhân vật để sử dụng các nút thao tác trực tiếp lên nhân vật.</div>'}
+    </div>`;
+  overlay.classList.remove('hidden');
 }
 
 function getOnlineBase() {
@@ -14661,6 +14820,8 @@ function setOnlineServerUrl(newUrl) {
   localStorage.setItem('hnlg_server_url', cleaned);
   onlineState.loggedIn = false;
   onlineState.isAdmin = false;
+  onlineState.isDev = false;
+  onlineState.role = 'user';
   onlineState.adminData = null;
   if (onlineTab === 'admin') onlineTab = 'auth';
   onlineState.token = '';
@@ -14735,9 +14896,47 @@ function connectOnlineSocket() {
     }
   });
   sock.on('chat:new', (msg) => {
+    if (!msg) return;
+    if (msg.id && onlineState.chat.some(c => c.id === msg.id)) return;
     onlineState.chat.push(msg);
     if (onlineState.chat.length > 60) onlineState.chat.shift();
     if (activeModal === 'online' && onlineTab === 'chat') renderOnlineModal(document.getElementById('modal-body'), true);
+  });
+  sock.on('admin:player_patch', (patch) => {
+    if (!patch || !onlineState.loggedIn || !onlineState.userId) return;
+    if (Number(patch.userId) !== Number(onlineState.userId)) return;
+    if (typeof applyIncomingAdminPatch === 'function') applyIncomingAdminPatch(patch, true);
+  });
+  sock.on('friends:update', (ev) => {
+    if (!ev || !onlineState.loggedIn || !onlineState.userId) return;
+    if (Array.isArray(ev.userIds) && ev.userIds.map(Number).includes(Number(onlineState.userId))) {
+      if (Number(ev.notifyUserId) === Number(onlineState.userId) && ev.text) {
+        toast(ev.text, 'green');
+        if (G) addLog(ev.text, 'intel');
+      }
+      if (typeof frSyncOnlineState === 'function') frSyncOnlineState(true);
+    }
+  });
+  sock.on('friends:chat', (msg) => {
+    if (!msg || !onlineState.loggedIn || !onlineState.userId || !G) return;
+    if (Number(msg.to_user_id) !== Number(onlineState.userId)) return;
+    const f = typeof frEnsure === 'function' ? frEnsure() : null;
+    if (!f) return;
+    const fr = f.list.find(x => x.kind === 'player' && Number(x.serverUserId) === Number(msg.from_user_id));
+    if (fr) {
+      if (!fr.chat.some(m => m.serverId && m.serverId === msg.id)) {
+        fr.chat.push({ serverId: msg.id, from: 'them', text: msg.message, ts: Date.now() });
+        if (fr.chat.length > FR_MAX_CHAT_PER_FRIEND) fr.chat = fr.chat.slice(-FR_MAX_CHAT_PER_FRIEND);
+      }
+      if (!(activeModal === 'friends' && frRuntime.tab === 'chat' && frRuntime.activeFriendId === fr.id)) {
+        fr.unread = (fr.unread || 0) + 1;
+        toast(`💬 ${msg.senderName || fr.name}: ${msg.message.slice(0, 60)}`, 'amber');
+      }
+      saveToStorage();
+      if (activeModal === 'friends') renderFriendsModal(document.getElementById('modal-body'));
+    } else if (typeof frSyncOnlineState === 'function') {
+      frSyncOnlineState(true);
+    }
   });
   sock.on('worldboss:update', (boss) => {
     if (boss) {
@@ -14769,7 +14968,10 @@ function initOnlineClient() {
   // Tự động kiểm tra phiên HttpOnly Cookie an toàn
   apiFetch('/api/auth/me').then(me => {
     onlineState.loggedIn = true;
+    onlineState.userId = me.userId || 0;
+    onlineState.role = me.role || (me.isAdmin ? 'admin' : 'user');
     onlineState.isAdmin = !!me.isAdmin;
+    onlineState.isDev = !!me.isDev || onlineState.role === 'development';
     onlineState.starterChestClaimed = !!me.starterChestClaimed;
     if (me.accountMeta && typeof applyCloudAccountMeta === 'function') applyCloudAccountMeta(me.accountMeta);
     onlineState.maskedAccount = me.maskedAccount || 'Tài khoản';
@@ -14778,9 +14980,12 @@ function initOnlineClient() {
     onlineState.saveMeta = me.saveMeta || null;
     onlineState.pendingSilver = me.pendingSilver || 0;
     updateOnlineBadges();
+    if (typeof frSyncOnlineState === 'function') frSyncOnlineState(false);
   }).catch(() => {
     onlineState.loggedIn = false;
     onlineState.isAdmin = false;
+    onlineState.isDev = false;
+    onlineState.role = 'user';
     onlineState.maskedAccount = '';
     onlineState.createdAt = '';
     onlineState.charName = '';
@@ -14798,11 +15003,51 @@ function togglePassVis(id, btn) {
   if (btn) btn.textContent = el.type === 'password' ? '👁' : '🙈';
 }
 
+function applyIncomingAdminPatch(patch, ackOnServer = false) {
+  if (!patch || !G || !G.player) return;
+  let changed = false;
+  if (patch.skills && typeof patch.skills === 'object') {
+    G.player.skills = patch.skills;
+    changed = true;
+  } else if (patch.addLevels > 0 && G.player.skills) {
+    const keys = Object.keys(G.player.skills);
+    if (keys.length > 0) {
+      for (let i = 0; i < patch.addLevels; i++) {
+        const sk = G.player.skills[keys[i % keys.length]];
+        if (!sk) continue;
+        sk.lv = (Number(sk.lv) || 1) + 1;
+        if (sk.lv > (Number(sk.cap) || 20)) sk.cap = sk.lv;
+      }
+      changed = true;
+    }
+  }
+  const nextCh = Number(patch.setChapter || patch.storyCh || 0);
+  if (nextCh >= 1 && nextCh <= 25) {
+    G.storyCh = nextCh;
+    if (!G.world) G.world = {};
+    if (nextCh >= 4) G.world.blackMarketUnlocked = true;
+    if (nextCh < 10) G.storyDone = false;
+    changed = true;
+  }
+  if (changed) {
+    if (typeof recalcStats === 'function') recalcStats();
+    saveToStorage();
+    renderAll();
+    const note = patch.message || (patch.addLevels ? `👑 Admin đã buff +${patch.addLevels} Level cho bạn (Tổng Lv: ${getPlayerTotalLv()})!` : `👑 Admin đã chuyển bạn sang Chương ${G.storyCh}!`);
+    toast(note, 'green');
+    addLog(note, 'loot');
+    if (ackOnServer) {
+      apiFetch('/api/auth/ack-admin-patch', { method: 'POST' }).catch(() => {});
+    }
+  }
+}
+
 function scheduleCloudSave() {
   if (!IS_ONLINE_ENV || !onlineState.loggedIn || !G) return;
   clearTimeout(cloudSaveTimer);
   cloudSaveTimer = setTimeout(() => {
     apiFetch('/api/save', { method: 'POST', body: JSON.stringify({ save: G }) }).then(r => {
+      if (r && r.adminPatchApplied) applyIncomingAdminPatch(r.adminPatchApplied, false);
       onlineState.lastCloudSyncAt = new Date().toLocaleTimeString('vi-VN');
       onlineState.saveMeta = {
         char_name: G.player.name, race: G.player.race, day: G.world.day,
@@ -14838,7 +15083,10 @@ async function onlineAuthSubmit(mode) {
     if (p2El) p2El.value = '';
     if (uEl) uEl.value = '';
     onlineState.loggedIn = true;
+    onlineState.userId = res.userId || 0;
+    onlineState.role = res.role || (res.isAdmin ? 'admin' : 'user');
     onlineState.isAdmin = !!res.isAdmin;
+    onlineState.isDev = !!res.isDev || onlineState.role === 'development';
     onlineState.starterChestClaimed = !!res.starterChestClaimed;
     if (res.accountMeta && typeof applyCloudAccountMeta === 'function') applyCloudAccountMeta(res.accountMeta);
     onlineState.token = res.token || '';
@@ -14849,6 +15097,7 @@ async function onlineAuthSubmit(mode) {
     onlineState.pendingSilver = res.pendingSilver || 0;
     connectOnlineSocket(); // Gắn HttpOnly Cookie vào phiên Socket.io
     updateOnlineBadges();
+    if (typeof frSyncOnlineState === 'function') frSyncOnlineState(false);
 
     if (mode === 'register') {
       toast('🔒 Đăng ký tài khoản thành công! Đã nhận quà khởi hành trong Hòm Thư.', 'green');
@@ -14880,6 +15129,9 @@ async function onlineLogout() {
   try { await apiFetch('/api/auth/logout', { method: 'POST' }); } catch (_) {}
   onlineState.loggedIn = false;
   onlineState.isAdmin = false;
+  onlineState.isDev = false;
+  onlineState.role = 'user';
+  window._adminDevTestEnabled = false;
   onlineState.adminData = null;
   if (onlineTab === 'admin') onlineTab = 'auth';
   onlineState.token = '';
@@ -14924,6 +15176,7 @@ async function cloudSaveNow() {
   if (!G) { toast('Bạn cần tạo hoặc vào nhân vật trước khi lưu lên Cloud!', 'red'); return; }
   try {
     const r = await apiFetch('/api/save', { method: 'POST', body: JSON.stringify({ save: G }) });
+    if (r && r.adminPatchApplied) applyIncomingAdminPatch(r.adminPatchApplied, false);
     onlineState.lastCloudSyncAt = new Date().toLocaleTimeString('vi-VN');
     onlineState.saveMeta = {
       char_name: G.player.name, race: G.player.race, day: G.world.day,
@@ -15278,20 +15531,31 @@ function startGuildBossRaid() {
   startCombat([], { customEnemies, guildBoss: { totalDmg: 0 } });
 }
 
-function sendWorldChat() {
+async function sendWorldChat() {
   const inp = document.getElementById('onl-chat-inp');
   const msg = inp?.value.trim();
   if (!msg) return;
   if (!onlineState.loggedIn) { toast('Vui lòng đăng nhập để chat Thế Giới!', 'red'); return; }
-  if (!onlineState.socket) { toast('Chưa kết nối Socket Server!', 'red'); return; }
-  onlineState.socket.emit('chat:send', {
-    ...(onlineState.serverUrl && onlineState.token ? { token: onlineState.token } : {}),
-    message: msg,
-    charName: G ? G.player.name : (onlineState.charName || 'Lữ Khách'),
-    race: G ? G.player.race : 'human',
-    loc: G ? G.player.loc : 'frontier'
-  });
   inp.value = '';
+  try {
+    const r = await apiFetch('/api/chat', {
+      method: 'POST',
+      body: JSON.stringify({
+        message: msg,
+        charName: G ? G.player.name : (onlineState.charName || 'Lữ Khách'),
+        race: G ? G.player.race : 'human',
+        loc: G ? G.player.loc : 'frontier'
+      })
+    });
+    if (r && r.chat && !onlineState.chat.some(c => c.id === r.chat.id)) {
+      onlineState.chat.push(r.chat);
+      if (onlineState.chat.length > 60) onlineState.chat.shift();
+      if (activeModal === 'online' && onlineTab === 'chat') renderOnlineModal(document.getElementById('modal-body'), true);
+    }
+  } catch (e) {
+    inp.value = msg;
+    toast(e.message || 'Không gửi được tin nhắn!', 'red');
+  }
 }
 
 async function adminBroadcastSubmit() {
@@ -15451,6 +15715,27 @@ async function adminBuffLevel(userId, uname, presetLv = null) {
       renderAll();
     }
     toast(`⬆ Đã buff +${r.levelsAdded} Level cho ${r.targetUsername} (Tổng Lv mới: ${r.newTotalLv})!`, 'green');
+    loadOnlineTabData('admin');
+  } catch (e) { toast(e.message, 'red'); }
+}
+
+async function adminSetChapter(userId, uname, curCh = 1) {
+  const defaultNext = Math.min(25, (parseInt(curCh, 10) || 1) + 1);
+  const inp = prompt(`Nhập Chương muốn đặt cho [${uname}] (1 - 25, hiện tại: Ch.${curCh || 1}):`, String(defaultNext));
+  if (inp === null) return;
+  const ch = parseInt(inp, 10);
+  if (!Number.isFinite(ch) || ch < 1 || ch > 25) return toast('Số Chương phải nằm trong khoảng 1–25!', 'red');
+  try {
+    const r = await apiFetch('/api/admin/set-chapter', { method: 'POST', body: JSON.stringify({ userId, chapter: ch }) });
+    if (r.isSelf && G) {
+      G.storyCh = r.newChapter;
+      if (!G.world) G.world = {};
+      if (r.newChapter >= 4) G.world.blackMarketUnlocked = true;
+      if (r.newChapter < 10) G.storyDone = false;
+      saveToStorage();
+      renderAll();
+    }
+    toast(`📖 Đã đổi chương của ${r.targetUsername}: Ch.${r.oldChapter} → Ch.${r.newChapter}!`, 'green');
     loadOnlineTabData('admin');
   } catch (e) { toast(e.message, 'red'); }
 }
@@ -16029,22 +16314,27 @@ function renderOnlineModal(el, skipFetch = false) {
 
         <!-- 3. Bảng Quản Lý Tài Khoản & Cloud Save -->
         <div class="panel rounded-xl p-3 space-y-2">
-          <div class="text-xs font-bold text-amber-200 uppercase">📋 Quản Lý Tài Khoản & Dữ Liệu Cloud (${users.length} người dùng)</div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-bold text-amber-200 uppercase">📋 Quản Lý Tài Khoản & Dữ Liệu Cloud (${users.length} người dùng)</div>
+            <button onclick="toggleAdminDevTestMode()" class="px-2.5 py-1 rounded text-[11px] font-bold border ${window._adminDevTestEnabled ? 'bg-cyan-600/35 border-cyan-400 text-cyan-200' : 'bg-slate-900 border-cyan-500/40 text-cyan-300'}">${window._adminDevTestEnabled ? '🛠 Dev Test Mode: ĐANG BẬT' : '🛠 Bật Dev Test Mode'}</button>
+          </div>
           <div class="max-h-[260px] overflow-y-auto space-y-1.5 pr-1">
             ${users.map(u => `
-              <div class="p-2 rounded-lg bg-[#0b0e16] border ${u.role==='admin'?'border-amber-500/50':'border-white/10'} flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="p-2 rounded-lg bg-[#0b0e16] border ${u.role==='admin'?'border-amber-500/50':(u.role==='development'?'border-cyan-500/50':'border-white/10')} flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="font-mono text-[10px] text-slate-500">#${u.id}</span>
                     <strong class="text-amber-100">${esc(u.username)}</strong>
-                    <span class="px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold ${u.role==='admin'?'bg-amber-600/30 border border-amber-400 text-amber-200':'bg-slate-800 text-slate-400'}">${u.role==='admin'?'👑 ADMIN':'USER'}</span>
+                    <span class="px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold ${u.role==='admin'?'bg-amber-600/30 border border-amber-400 text-amber-200':(u.role==='development'?'bg-cyan-600/30 border border-cyan-400 text-cyan-200':'bg-slate-800 text-slate-400')}">${u.role==='admin'?'👑 ADMIN':(u.role==='development'?'🛠 DEVELOPMENT':'USER')}</span>
                     ${u.char_name ? `<span class="text-sky-300 font-mono text-[11px]">· ${esc(u.char_name)} (Lv.${u.total_lv||15} · Ch.${u.story_ch||1} · ${u.silver||0}B)</span>` : '<span class="text-slate-500 text-[10.5px]">· Chưa có Cloud Save</span>'}
                   </div>
                   <div class="text-[10px] font-mono text-slate-400 mt-0.5">Tạo: ${esc((u.created_at||'').slice(0,16))} ${u.save_updated_at ? `· Lưu Cloud: ${esc(u.save_updated_at.slice(0,16))}` : ''}</div>
                 </div>
                 <div class="flex flex-wrap gap-1 shrink-0">
                   ${u.char_name ? `<button onclick="adminBuffLevel(${u.id},'${esc(u.username)}')" class="px-2 py-1 rounded bg-emerald-950/80 border border-emerald-500/60 text-emerald-300 text-[10.5px] font-bold">⬆ Buff Lv</button>` : ''}
+                  ${u.char_name ? `<button onclick="adminSetChapter(${u.id},'${esc(u.username)}',${u.story_ch||1})" class="px-2 py-1 rounded bg-indigo-950/80 border border-indigo-500/60 text-indigo-300 text-[10.5px] font-bold">📖 Tăng Chương</button>` : ''}
                   <button onclick="adminResetPassPrompt(${u.id},'${esc(u.username)}')" class="px-2 py-1 rounded btn-act text-[10.5px] text-sky-300">🔑 Đặt lại MK</button>
+                  <button onclick="adminToggleRole(${u.id},'${u.role==='development'?'user':'development'}')" class="px-2 py-1 rounded bg-cyan-950/80 border border-cyan-500/60 text-cyan-200 text-[10.5px] font-bold">${u.role==='development'?'Gỡ Dev':'🛠 Gán Dev'}</button>
                   <button onclick="adminToggleRole(${u.id},'${u.role==='admin'?'user':'admin'}')" class="px-2 py-1 rounded btn-act text-[10.5px] text-amber-300">${u.role==='admin'?'Hạ User':'👑 Lên Admin'}</button>
                   ${u.char_name ? `<button onclick="adminDeleteUserSave(${u.id},'${esc(u.username)}')" class="px-2 py-1 rounded bg-rose-950/70 border border-rose-700/60 text-rose-300 text-[10.5px]">🗑 Xóa Save</button>` : ''}
                 </div>
@@ -21871,37 +22161,115 @@ function frAddNpcFriend(npcId) {
   else if (activeModal === 'friends') renderFriendsModal(document.getElementById('modal-body'));
 }
 
-function frSendFriendRequestByCode() {
+function frApplyOnlineState(data) {
+  if (!data || !G) return;
+  const f = frEnsure();
+  if (data.myCode && /^HN-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(data.myCode)) {
+    f.me.id = data.myCode;
+  }
+  const existingPlayers = new Map(f.list.filter(x => x.kind === 'player').map(x => [String(x.serverUserId || x.id), x]));
+  const npcList = f.list.filter(x => x.kind === 'npc');
+  const onlinePlayers = (data.friends || []).map(u => {
+    const prev = existingPlayers.get(String(u.userId)) || existingPlayers.get(u.code);
+    return {
+      id: u.code,
+      serverUserId: u.userId,
+      kind: 'player',
+      name: u.name || u.username,
+      title: `Lữ Khách Online · Lv.${u.totalLv || 15}`,
+      loc: REGIONS?.[u.loc]?.name || u.loc || 'Hoang Nguyên',
+      color: '#38bdf8',
+      online: true,
+      intimacy: prev ? prev.intimacy : 15,
+      intimacyLv: prev ? prev.intimacyLv : 1,
+      claimedMilestones: prev ? (prev.claimedMilestones || []) : [],
+      lastGiftDay: prev ? (prev.lastGiftDay || '') : '',
+      unread: prev ? (prev.unread || 0) : 0,
+      chat: prev && Array.isArray(prev.chat) ? prev.chat : []
+    };
+  });
+  f.list = [...onlinePlayers, ...npcList];
+  f.requests = [
+    ...(data.incoming || []).map(r => ({ reqId: r.reqId, userId: r.userId, id: r.code, name: r.name || r.username, dir: 'in', ts: Date.now(), note: `Lv.${r.totalLv || 15}` })),
+    ...(data.outgoing || []).map(r => ({ reqId: r.reqId, userId: r.userId, id: r.code, name: r.name || r.username, dir: 'out', ts: Date.now(), note: `Lv.${r.totalLv || 15}` }))
+  ];
+  saveToStorage();
+}
+
+let _frSyncInFlight = false;
+async function frSyncOnlineState(rerender = false) {
+  if (!IS_ONLINE_ENV || !onlineState?.loggedIn || !G || _frSyncInFlight) return;
+  _frSyncInFlight = true;
+  try {
+    const f = frEnsure();
+    const data = await apiFetch('/api/friends/state', {
+      method: 'POST',
+      body: JSON.stringify({ preferredCode: f.me.id })
+    });
+    if (data && data.ok) {
+      frApplyOnlineState(data);
+      if (rerender && activeModal === 'friends') renderFriendsModal(document.getElementById('modal-body'), true);
+    }
+  } catch (_) {}
+  finally { _frSyncInFlight = false; }
+}
+
+async function frSendFriendRequestByCode() {
   if (!FRIENDS_ONLINE_ENABLED) return toast('Chế độ Bạn Online đang tạm tắt!', 'amber');
   const f = frEnsure();
   const inp = document.getElementById('fr-code-inp');
-  const code = String(inp?.value || '').trim().toUpperCase();
-  if (!/^HN-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
-    return toast('Mã bạn bè không hợp lệ! Định dạng chuẩn: HN-XXXX-XXXX', 'red');
+  const raw = String(inp?.value || '').trim();
+  if (!raw) return toast('Hãy nhập Mã Bạn Bè (HN-XXXX-XXXX) hoặc Tên tài khoản/nhân vật!', 'red');
+  if (!IS_ONLINE_ENV || !onlineState?.loggedIn) {
+    return toast('Vui lòng đăng nhập tài khoản Online để gửi lời mời kết bạn cho người chơi khác!', 'red');
   }
-  if (code === f.me.id) return toast('Không thể tự kết bạn với chính mình!', 'red');
-  if (f.blocked.includes(code)) return toast('Mã này đang trong danh sách Chặn!', 'red');
-  if (f.list.some(x => x.id === code)) return toast('Người này đã ở trong danh bạ của bạn!', 'amber');
-  if (f.requests.some(r => r.id === code)) return toast('Đã gửi lời mời tới mã này rồi!', 'amber');
-  if (f.list.length >= FR_MAX_FRIENDS) return toast('Danh bạ đã đạt giới hạn 50 bạn!', 'red');
+  const upper = raw.toUpperCase();
+  if (upper === f.me.id) return toast('Không thể tự kết bạn với chính mình!', 'red');
+  if (f.blocked.includes(upper)) return toast('Mã này đang trong danh sách Chặn!', 'red');
+  try {
+    const r = await apiFetch('/api/friends/request', {
+      method: 'POST',
+      body: JSON.stringify({ target: raw, myCode: f.me.id })
+    });
+    if (r.state) frApplyOnlineState(r.state);
+    if (inp) inp.value = '';
+    toast(r.autoAccepted
+      ? `🤝 Đã tự động kết bạn với [${r.targetName}]!`
+      : `📨 Đã gửi lời mời kết bạn tới [${r.targetName}]!`, 'green');
+    if (activeModal === 'friends') renderFriendsModal(document.getElementById('modal-body'), true);
+  } catch (e) {
+    toast(e.message || 'Không gửi được lời mời kết bạn!', 'red');
+  }
+}
 
-  f.requests.unshift({ id: code, name: `Lữ Khách (${code.slice(3,7)})`, dir: 'out', ts: Date.now(), note: 'Xin kết bạn đồng hành!' });
-  if (f.requests.length > FR_MAX_REQUESTS) f.requests = f.requests.slice(0, FR_MAX_REQUESTS);
-  if (inp) inp.value = '';
-  toast(`📨 Đã gửi lời mời kết bạn tới ${code} (Đang chờ phản hồi khi online)!`, 'green');
-  saveToStorage();
-  if (activeModal === 'friends') renderFriendsModal(document.getElementById('modal-body'));
+async function frRespondOnlineRequest(reqId, action) {
+  if (!IS_ONLINE_ENV || !onlineState?.loggedIn) return toast('Vui lòng đăng nhập Online!', 'red');
+  try {
+    const r = await apiFetch('/api/friends/respond', {
+      method: 'POST',
+      body: JSON.stringify({ reqId, action })
+    });
+    if (r.state) frApplyOnlineState(r.state);
+    toast(action === 'accept' ? '🤝 Đã chấp nhận lời mời kết bạn!' : 'Đã từ chối lời mời kết bạn.', action === 'accept' ? 'green' : 'amber');
+    if (activeModal === 'friends') renderFriendsModal(document.getElementById('modal-body'), true);
+  } catch (e) {
+    toast(e.message || 'Lỗi xử lý lời mời!', 'red');
+  }
 }
 
 function frRemoveFriend(friendId) {
   const f = frEnsure();
+  const target = f.list.find(x => x.id === friendId);
+  if (target && target.kind === 'player' && target.serverUserId && IS_ONLINE_ENV && onlineState?.loggedIn) {
+    apiFetch('/api/friends/remove', { method: 'POST', body: JSON.stringify({ friendUserId: target.serverUserId }) }).catch(() => {});
+  }
   f.list = f.list.filter(x => x.id !== friendId);
   if (frRuntime.activeFriendId === friendId) frRuntime.activeFriendId = null;
   toast('Đã xóa khỏi danh bạ bạn hữu.', 'amber');
   saveToStorage();
   renderAll();
   if (activeModal === 'npc_encounter') renderNpcEncounterModal(document.getElementById('modal-body'), frRuntime.activeNpcId);
-  else if (activeModal === 'friends') renderFriendsModal(document.getElementById('modal-body'));
+  else if (activeModal === 'friends') renderFriendsModal(document.getElementById('modal-body'), true);
 }
 
 function frBlockFriend(friendId, name) {
@@ -21975,11 +22343,25 @@ function frOpenChat(friendId) {
   frRuntime.tab = 'chat';
   saveToStorage();
   renderAll();
+  if (fr.kind === 'player' && fr.serverUserId && IS_ONLINE_ENV && onlineState?.loggedIn) {
+    apiFetch(`/api/friends/chat/${fr.serverUserId}`).then(r => {
+      if (r && Array.isArray(r.messages)) {
+        fr.chat = r.messages.map(m => ({
+          serverId: m.id,
+          from: Number(m.from_user_id) === Number(onlineState.userId) ? 'me' : 'them',
+          text: m.message,
+          ts: Date.parse(m.created_at) || Date.now()
+        }));
+        saveToStorage();
+        if (activeModal === 'friends' && frRuntime.tab === 'chat') renderFriendsModal(document.getElementById('modal-body'), true);
+      }
+    }).catch(() => {});
+  }
   if (activeModal === 'npc_encounter') renderNpcEncounterModal(document.getElementById('modal-body'), frRuntime.activeNpcId);
-  else if (activeModal === 'friends') renderFriendsModal(document.getElementById('modal-body'));
+  else if (activeModal === 'friends') renderFriendsModal(document.getElementById('modal-body'), true);
 }
 
-function frSendChatSubmit() {
+async function frSendChatSubmit() {
   const f = frEnsure();
   const fr = f.list.find(x => x.id === frRuntime.activeFriendId);
   if (!fr) return;
@@ -21987,6 +22369,24 @@ function frSendChatSubmit() {
   const text = String(inp?.value || '').trim().slice(0, 180);
   if (!text) return;
   if (inp) inp.value = '';
+  if (fr.kind === 'player' && fr.serverUserId && IS_ONLINE_ENV && onlineState?.loggedIn) {
+    try {
+      const r = await apiFetch('/api/friends/chat', {
+        method: 'POST',
+        body: JSON.stringify({ friendUserId: fr.serverUserId, message: text })
+      });
+      fr.chat.push({ serverId: r.chat?.id, from: 'me', text, ts: Date.now() });
+      if (fr.chat.length > FR_MAX_CHAT_PER_FRIEND) fr.chat = fr.chat.slice(-FR_MAX_CHAT_PER_FRIEND);
+      frAddIntimacy(fr.id, 3);
+      SFX.play('chip');
+      saveToStorage();
+      renderFriendsModal(document.getElementById('modal-body'), true);
+    } catch (e) {
+      if (inp) inp.value = text;
+      toast(e.message || 'Không gửi được tin nhắn!', 'red');
+    }
+    return;
+  }
   fr.chat.push({ from: 'me', text, ts: Date.now() });
   if (fr.chat.length > FR_MAX_CHAT_PER_FRIEND) fr.chat = fr.chat.slice(-FR_MAX_CHAT_PER_FRIEND);
   frAddIntimacy(fr.id, 3);
@@ -21994,7 +22394,7 @@ function frSendChatSubmit() {
 
   if (fr.kind === 'npc') {
     frRuntime.npcTyping = true;
-    renderFriendsModal(document.getElementById('modal-body'));
+    renderFriendsModal(document.getElementById('modal-body'), true);
     const npc = FR_NPC_CATALOG.find(n => n.id === fr.id);
     const reply = npc ? pick(npc.replies) : 'Chúc bạn thượng lộ bình an tại Hoang Nguyên!';
     setTimeout(() => {
@@ -22002,11 +22402,11 @@ function frSendChatSubmit() {
       fr.chat.push({ from: 'them', text: reply, ts: Date.now() });
       if (fr.chat.length > FR_MAX_CHAT_PER_FRIEND) fr.chat = fr.chat.slice(-FR_MAX_CHAT_PER_FRIEND);
       saveToStorage();
-      if (activeModal === 'friends') renderFriendsModal(document.getElementById('modal-body'));
+      if (activeModal === 'friends') renderFriendsModal(document.getElementById('modal-body'), true);
     }, 450);
   } else {
     saveToStorage();
-    renderFriendsModal(document.getElementById('modal-body'));
+    renderFriendsModal(document.getElementById('modal-body'), true);
   }
 }
 
@@ -22019,11 +22419,14 @@ function friendsOnEvent(evType, payload = {}) {
   }
 }
 
-function renderFriendsModal(el) {
+function renderFriendsModal(el, skipSync = false) {
   try {
     if (!FRIENDS_ENABLED) {
       el.innerHTML = '<div class="p-4 text-center text-xs text-slate-400">Tính năng Bạn Hữu đang tạm tắt.</div>';
       return;
+    }
+    if (!skipSync && IS_ONLINE_ENV && onlineState?.loggedIn) {
+      frSyncOnlineState(true);
     }
     const f = frEnsure();
     const dk = frTodayKey();
@@ -22131,9 +22534,9 @@ function renderFriendsModal(el) {
         <div class="space-y-3">
           ${scenarioCardHtml}
           <div class="panel rounded-xl p-3 space-y-2">
-            <div class="text-xs font-bold text-sky-300 uppercase">🌐 Kết Bạn Bằng Mã Bạn Bè</div>
+            <div class="text-xs font-bold text-sky-300 uppercase">🌐 Kết Bạn Online Bằng Mã Bạn Bè Hoặc Tên Tài Khoản</div>
             <div class="flex flex-wrap gap-2">
-              <input id="fr-code-inp" type="text" maxlength="14" placeholder="Nhập mã bạn bè (VD: HN-AB12-CD34)..." class="flex-1 min-w-[180px] bg-[#0a0d14] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-mono uppercase text-amber-200"/>
+              <input id="fr-code-inp" type="text" maxlength="32" placeholder="Nhập mã (HN-AB12-CD34) hoặc tên tài khoản / tên nhân vật..." class="flex-1 min-w-[180px] bg-[#0a0d14] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-mono text-amber-200"/>
               <button onclick="frSendFriendRequestByCode()" class="btn-primary px-3.5 py-1.5 rounded-lg text-xs font-bold">📨 Gửi Lời Mời</button>
             </div>
           </div>
@@ -22182,10 +22585,24 @@ function renderFriendsModal(el) {
       bodyHtml = `
         <div class="space-y-3">
           <div class="panel rounded-xl p-3 space-y-2">
-            <div class="text-xs font-bold text-amber-300 uppercase">📨 Lời Mời Kết Bạn (${f.requests.length})</div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-bold text-amber-300 uppercase">📨 Lời Mời Kết Bạn (${f.requests.length})</div>
+              <button onclick="frSyncOnlineState(true)" class="btn-act px-2.5 py-1 rounded text-[10.5px] text-sky-300">🔄 Làm mới</button>
+            </div>
             ${f.requests.length === 0 ? '<div class="text-xs text-slate-400">Chưa có lời mời kết bạn nào.</div>' : f.requests.map(r => `
-              <div class="p-2 rounded bg-[#0c0f18] border border-white/10 flex items-center justify-between gap-2 text-xs">
-                <div><strong class="text-amber-200">${esc(r.name)}</strong> <span class="font-mono text-[10px] text-slate-400">${esc(r.id)}</span> · <span class="text-sky-300">${r.dir==='in'?'Nhận được':'Đang chờ phản hồi'}</span></div>
+              <div class="p-2.5 rounded-lg bg-[#0c0f18] border ${r.dir==='in'?'border-emerald-500/40':'border-white/10'} flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <strong class="text-amber-200">${esc(r.name)}</strong>
+                  <span class="font-mono text-[10px] text-slate-400">${esc(r.id)}</span>
+                  ${r.note ? `<span class="text-[10px] text-slate-400">· ${esc(r.note)}</span>` : ''}
+                  · <span class="${r.dir==='in'?'text-emerald-300 font-bold':'text-sky-300'}">${r.dir==='in'?'📩 Muốn kết bạn với bạn':'⏳ Đang chờ phản hồi'}</span>
+                </div>
+                ${r.dir === 'in' && r.reqId ? `
+                  <div class="flex gap-1.5 shrink-0">
+                    <button onclick="frRespondOnlineRequest(${r.reqId},'accept')" class="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold">✓ Chấp Nhận</button>
+                    <button onclick="frRespondOnlineRequest(${r.reqId},'decline')" class="px-2.5 py-1 rounded bg-rose-950/80 border border-rose-700/60 text-rose-300 text-[11px]">✕ Từ Chối</button>
+                  </div>
+                ` : ''}
               </div>
             `).join('')}
           </div>
@@ -22945,18 +23362,21 @@ function haremRollOneWaifu() {
 
 function haremGachaPull(count = 1, useTicket = false) {
   const h = haremEnsure();
-  if (!haremHasBoughtHouse()) {
+  const devOn = typeof isDevMode === 'function' && isDevMode();
+  if (!devOn && !haremHasBoughtHouse()) {
     toast('🔒 Cần mua ít nhất Tiểu Trúc Các (250 Bạc) ở mục Xây/Mua Nhà trước khi quay Gacha Hậu Cung!', 'red');
     haremModalTab = 'house';
     if (activeModal === 'harem') renderHaremModal(document.getElementById('modal-body'));
     return;
   }
   const costSilver = count === 5 ? 450 : 100;
-  if (useTicket) {
-    if ((G.gachaTickets || 0) < count) return toast(`Cần ${count} Vé Triệu Hồi!`, 'red');
-    G.gachaTickets -= count;
-  } else {
-    if (!spendSilver(costSilver)) return toast(`Cần ${costSilver} Bạc để quay Gacha Hậu Cung x${count}!`, 'red');
+  if (!devOn) {
+    if (useTicket) {
+      if ((G.gachaTickets || 0) < count) return toast(`Cần ${count} Vé Triệu Hồi!`, 'red');
+      G.gachaTickets -= count;
+    } else {
+      if (!spendSilver(costSilver)) return toast(`Cần ${costSilver} Bạc để quay Gacha Hậu Cung x${count}!`, 'red');
+    }
   }
   const results = [];
   for (let i = 0; i < count; i++) results.push(haremRollOneWaifu());
@@ -25581,11 +26001,14 @@ function v2BannerPull(bannerId, count = 1, useTicket = false) {
   migrateV2System(G);
   const bn = V2_GACHA_BANNERS.find(x => x.id === bannerId) || V2_GACHA_BANNERS[0];
   const costSilver = count === 10 ? 4500 : count * 500;
-  if (useTicket) {
-    if ((G.gachaTickets || 0) < count) return toast(`Cần ${count} Vé Triệu Hồi!`, 'red');
-    G.gachaTickets -= count;
-  } else {
-    if (!spendSilver(costSilver)) return toast(`Cần ${costSilver.toLocaleString()} Bạc để quay x${count}!`, 'red');
+  const devOn = typeof isDevMode === 'function' && isDevMode();
+  if (!devOn) {
+    if (useTicket) {
+      if ((G.gachaTickets || 0) < count) return toast(`Cần ${count} Vé Triệu Hồi!`, 'red');
+      G.gachaTickets -= count;
+    } else {
+      if (!spendSilver(costSilver)) return toast(`Cần ${costSilver.toLocaleString()} Bạc để quay x${count}!`, 'red');
+    }
   }
   const results = [];
   for (let i = 0; i < count; i++) {
@@ -27080,17 +27503,18 @@ function econRequestBuyItem(shopId, itemId) {
     }
   }
 
-  if (have < item.price) {
+  const devOn = typeof isDevMode === 'function' && isDevMode();
+  if (!devOn && have < item.price) {
     return toast(`Không đủ ${cm.name}! Cần ${item.price.toLocaleString()} ${cm.name} (hiện có ${have.toLocaleString()}). Hệ thống không tự đổi tiền!`, 'red');
   }
-  if (item.limitLife && econGetShopPurchasedCount(item) >= item.limitLife) {
+  if (!devOn && item.limitLife && econGetShopPurchasedCount(item) >= item.limitLife) {
     return toast(`Vật phẩm [${item.name}] đã hết giới hạn mua trong kiếp này (${item.limitLife}/${item.limitLife})!`, 'red');
   }
-  if (item.limitDay && econGetShopPurchasedCount(item) >= item.limitDay) {
+  if (!devOn && item.limitDay && econGetShopPurchasedCount(item) >= item.limitDay) {
     return toast(`Vật phẩm [${item.name}] đã hết giới hạn mua hôm nay (${item.limitDay}/${item.limitDay})!`, 'red');
   }
   const addWt = Number(item.wt || 0);
-  if (addWt > 0 && (getTotalWeight() + addWt) > getMaxCarry() + 0.01) {
+  if (!devOn && addWt > 0 && (getTotalWeight() + addWt) > getMaxCarry() + 0.01) {
     return toast(`Túi đồ quá tải (${getTotalWeight()}/${getMaxCarry()}kg)! Hãy dọn túi trước khi mua.`, 'red');
   }
 
@@ -27115,11 +27539,12 @@ function econExecuteBuy(shopId, itemId) {
   const curType = shop.currency;
   const cm = ECONOMY_CONFIG.currencies[curType];
   const bal = econGetBalances();
-  if (bal[curType] < item.price) return toast(`Không đủ ${cm.name}!`, 'red');
-  if (item.limitLife && econGetShopPurchasedCount(item) >= item.limitLife) return toast('Đã đạt giới hạn mua trong kiếp này!', 'red');
-  if (item.limitDay && econGetShopPurchasedCount(item) >= item.limitDay) return toast('Đã đạt giới hạn mua hôm nay!', 'red');
+  const devOn = typeof isDevMode === 'function' && isDevMode();
+  if (!devOn && bal[curType] < item.price) return toast(`Không đủ ${cm.name}!`, 'red');
+  if (!devOn && item.limitLife && econGetShopPurchasedCount(item) >= item.limitLife) return toast('Đã đạt giới hạn mua trong kiếp này!', 'red');
+  if (!devOn && item.limitDay && econGetShopPurchasedCount(item) >= item.limitDay) return toast('Đã đạt giới hạn mua hôm nay!', 'red');
   const addWt = Number(item.wt || 0);
-  if (addWt > 0 && (getTotalWeight() + addWt) > getMaxCarry() + 0.01) return toast('Túi đồ đầy, không trừ tiền!', 'red');
+  if (!devOn && addWt > 0 && (getTotalWeight() + addWt) > getMaxCarry() + 0.01) return toast('Túi đồ đầy, không trừ tiền!', 'red');
 
   // Kiểm tra điều kiện đặc biệt trước khi trừ tiền
   if (item.kind === 'repair') {
@@ -27138,18 +27563,20 @@ function econExecuteBuy(shopId, itemId) {
     newNameVal = inp.trim().slice(0, 20);
   }
 
-  // Trừ đúng loại tiền tệ
-  if (curType === 'silver') {
-    G.player.silver -= item.price;
-  } else if (curType === 'ruby') {
-    G.player.ruby -= item.price;
-  } else if (curType === 'emerald') {
-    if (!econDeductEmeraldLots(item.price, false)) return toast('Không đủ Ngọc Lục Bảo!', 'red');
-  } else if (curType === 'diamond') {
-    const am = getAccountMeta();
-    if ((am.soulShards || 0) < item.price) return toast('Không đủ Kim Cương!', 'red');
-    am.soulShards -= item.price;
-    saveAccountMeta(am);
+  // Trừ đúng loại tiền tệ (Development Mode miễn phí 100%)
+  if (!devOn) {
+    if (curType === 'silver') {
+      G.player.silver -= item.price;
+    } else if (curType === 'ruby') {
+      G.player.ruby -= item.price;
+    } else if (curType === 'emerald') {
+      if (!econDeductEmeraldLots(item.price, false)) return toast('Không đủ Ngọc Lục Bảo!', 'red');
+    } else if (curType === 'diamond') {
+      const am = getAccountMeta();
+      if ((am.soulShards || 0) < item.price) return toast('Không đủ Kim Cương!', 'red');
+      am.soulShards -= item.price;
+      saveAccountMeta(am);
+    }
   }
 
   // Giao vật phẩm / hiệu ứng trong cùng giao dịch
