@@ -172,6 +172,31 @@ try { db.exec(`ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`);
 try { db.exec(`ALTER TABLE users ADD COLUMN pending_admin_patch TEXT NOT NULL DEFAULT ''`); } catch (_) {}
 try { db.exec(`ALTER TABLE users ADD COLUMN friend_code TEXT NOT NULL DEFAULT ''`); } catch (_) {}
 try { db.exec(`ALTER TABLE saves ADD COLUMN save_version INTEGER NOT NULL DEFAULT 1`); } catch (_) {}
+try { db.exec(`ALTER TABLE world_chat ADD COLUMN account_name TEXT NOT NULL DEFAULT ''`); } catch (_) {}
+
+function queryWorldChat(limit = 60, afterId = 0) {
+  const lim = Math.max(1, Math.min(100, Number(limit) || 60));
+  const aid = Math.max(0, Number(afterId) || 0);
+  if (aid > 0) {
+    return db.prepare(`
+      SELECT wc.id, wc.user_id,
+             COALESCE(NULLIF(wc.account_name, ''), u.username, '') AS account_name,
+             wc.sender_name, wc.race, wc.loc, wc.message, wc.created_at
+      FROM world_chat wc
+      LEFT JOIN users u ON u.id = wc.user_id
+      WHERE wc.id > ?
+      ORDER BY wc.id ASC LIMIT ?
+    `).all(aid, lim);
+  }
+  return db.prepare(`
+    SELECT wc.id, wc.user_id,
+           COALESCE(NULLIF(wc.account_name, ''), u.username, '') AS account_name,
+           wc.sender_name, wc.race, wc.loc, wc.message, wc.created_at
+    FROM world_chat wc
+    LEFT JOIN users u ON u.id = wc.user_id
+    ORDER BY wc.id DESC LIMIT ?
+  `).all(lim).reverse();
+}
 db.exec(`
   CREATE TABLE IF NOT EXISTS save_backups (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1372,10 +1397,8 @@ app.post('/api/auth/ack-admin-patch', authRequired, (req, res) => {
 });
 
 app.get('/api/chat', (req, res) => {
-  const rows = db.prepare(`
-    SELECT id, sender_name, race, loc, message, created_at
-    FROM world_chat ORDER BY id DESC LIMIT 60
-  `).all().reverse();
+  const afterId = parseInt(req.query?.afterId, 10) || 0;
+  const rows = queryWorldChat(60, afterId);
   res.json({ ok: true, chat: rows });
 });
 
@@ -1383,21 +1406,27 @@ app.post('/api/chat', authRequired, (req, res) => {
   if (!checkRateBucket(`chat:${req.user.id}`, 10, 15000, res, 'Bạn gửi tin nhắn quá nhanh! Vui lòng chờ vài giây.')) return;
   const msg = String(req.body?.message || '').trim().slice(0, 220);
   if (!msg) return res.status(400).json({ error: 'Nội dung tin nhắn không được trống!' });
-  const save = db.prepare('SELECT char_name, race, loc FROM saves WHERE user_id = ?').get(req.user.id);
-  const senderName = String(req.body?.charName || save?.char_name || req.user.username || 'Lữ Khách').slice(0, 32);
+  // Định danh người gửi TUYỆT ĐỐI theo user_id & username từ phiên xác thực (không tin payload client!)
+  const authUserId = Number(req.user.id);
+  const authAccountName = String(req.user.username || `Account#${authUserId}`);
+  const save = db.prepare('SELECT char_name, race, loc FROM saves WHERE user_id = ?').get(authUserId);
+  const charSnap = String(req.body?.charName || save?.char_name || '').trim().slice(0, 32);
   const race = String(req.body?.race || save?.race || 'human');
   const loc = String(req.body?.loc || save?.loc || 'frontier');
+  const createdAt = new Date().toISOString();
   const info = db.prepare(`
-    INSERT INTO world_chat (user_id, sender_name, race, loc, message)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(req.user.id, senderName, race, loc, msg);
+    INSERT INTO world_chat (user_id, account_name, sender_name, race, loc, message, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(authUserId, authAccountName, charSnap, race, loc, msg, createdAt);
   const chatObj = {
     id: Number(info.lastInsertRowid),
-    sender_name: senderName,
+    user_id: authUserId,
+    account_name: authAccountName,
+    sender_name: charSnap,
     race,
     loc,
     message: msg,
-    created_at: new Date().toISOString()
+    created_at: createdAt
   };
   io.emit('chat:new', chatObj);
   res.json({ ok: true, chat: chatObj });
@@ -2275,12 +2304,7 @@ app.post('/api/mail/claim', authRequired, (req, res) => {
 let onlineUsers = 0;
 
 app.get('/api/world', (req, res) => {
-  const chat = db.prepare(`
-    SELECT id, sender_name, race, loc, message, created_at
-    FROM world_chat
-    ORDER BY id DESC
-    LIMIT 40
-  `).all().reverse();
+  const chat = queryWorldChat(60, 0);
   res.json({
     globalCrisis: getGlobalWorldState(),
     onlineCount: onlineUsers,
@@ -2301,22 +2325,27 @@ io.on('connection', (socket) => {
     if (!rawToken || !msg) return;
     const user = findUserByRawToken(rawToken);
     if (!user) return;
-    const senderName = String(payload?.charName || 'Lữ Khách').slice(0, 32);
+    const authUserId = Number(user.id);
+    const authAccountName = String(user.username || `Account#${authUserId}`);
+    const charSnap = String(payload?.charName || '').trim().slice(0, 32);
     const race = String(payload?.race || 'human');
     const loc = String(payload?.loc || 'frontier');
+    const createdAt = new Date().toISOString();
 
     const info = db.prepare(`
-      INSERT INTO world_chat (user_id, sender_name, race, loc, message)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(user.id, senderName, race, loc, msg);
+      INSERT INTO world_chat (user_id, account_name, sender_name, race, loc, message, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(authUserId, authAccountName, charSnap, race, loc, msg, createdAt);
 
     io.emit('chat:new', {
       id: Number(info.lastInsertRowid),
-      sender_name: senderName,
+      user_id: authUserId,
+      account_name: authAccountName,
+      sender_name: charSnap,
       race,
       loc,
       message: msg,
-      created_at: new Date().toISOString()
+      created_at: createdAt
     });
   });
 
