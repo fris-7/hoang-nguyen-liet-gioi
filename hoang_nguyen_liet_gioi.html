@@ -1249,11 +1249,61 @@
   <!-- Toast thông báo không dùng alert() -->
   <div id="toast-box" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-1.5 pointer-events-none"></div>
 
+  <!-- Gói toàn bộ 99 ảnh Sprite & Chân dung (1 file duy nhất, không bao giờ 404 trên GitHub/Render) -->
+  <script src="sprites_bundle.js"></script>
 <script>
 /* ============================================================================
    HOANG NGUYÊN LIỆT GIỚI — VẾT NỨT CỔ ĐẠI (DATA & ENGINE — SINGLE FILE)
    ============================================================================ */
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+function resolveSpriteUrl(u) {
+  if (!u || typeof u !== 'string') return u;
+  if (u.startsWith('data:') || u.startsWith('http://') || u.startsWith('https://')) return u;
+  const bundle = (typeof window !== 'undefined') ? window.SPRITE_BUNDLE : null;
+  if (!bundle) return u;
+  const clean = u.replace(/^\.?\//, '').split('?')[0];
+  return bundle[clean] || u;
+}
+
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  const _rewriteSpriteEl = (el) => {
+    if (!el || el.nodeType !== 1 || !window.SPRITE_BUNDLE) return;
+    if (el.tagName === 'IMG') {
+      const raw = el.getAttribute('src');
+      if (raw && raw.includes('assets/sprites/')) {
+        const mapped = resolveSpriteUrl(raw);
+        if (mapped && mapped !== raw) el.setAttribute('src', mapped);
+      }
+    }
+    const bg = el.style && el.style.backgroundImage;
+    if (bg && bg.includes('assets/sprites/')) {
+      const m = bg.match(/url\(["']?([^"')]+assets\/sprites\/[^"')]+)["']?\)/);
+      if (m && m[1]) {
+        const mapped = resolveSpriteUrl(m[1]);
+        if (mapped && mapped !== m[1]) el.style.backgroundImage = `url("${mapped}")`;
+      }
+    }
+  };
+  const _scanSprites = (root) => {
+    if (!root || !window.SPRITE_BUNDLE) return;
+    _rewriteSpriteEl(root);
+    if (root.querySelectorAll) {
+      root.querySelectorAll('img[src*="assets/sprites/"], [style*="assets/sprites/"]').forEach(_rewriteSpriteEl);
+    }
+  };
+  document.addEventListener('DOMContentLoaded', () => {
+    _scanSprites(document.body);
+    if (typeof MutationObserver !== 'undefined') {
+      new MutationObserver((muts) => {
+        for (const mu of muts) {
+          if (mu.type === 'attributes') _rewriteSpriteEl(mu.target);
+          else if (mu.addedNodes) mu.addedNodes.forEach(_scanSprites);
+        }
+      }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'style'] });
+    }
+  });
+}
 
 // ---------- 1. DỮ LIỆU CHỦNG TỘC (9 CHỦNG TỘC: 7 GỐC + 2 PHÁP TỘC x NAM/NỮ) ----------
 const RACES = {
@@ -2999,7 +3049,7 @@ const CombatPixelStage = {
       const cached = this.svgImgCache[key];
       if (cached) return cached.complete && cached.naturalWidth > 0 ? cached : null;
       const img = new Image();
-      img.src = imgSrc;
+      img.src = resolveSpriteUrl(imgSrc);
       this.svgImgCache[key] = img;
       return null;
     }
@@ -3971,15 +4021,15 @@ function getRaceAssetPaths(raceId, gender = 'male') {
   const r = (typeof RACES !== 'undefined' && RACES[raceId]) ? raceId : 'human';
   if (SINGLE_GENDER_RACES.has(r)) {
     return {
-      sprite: `assets/sprites/race_${r}_sprite.png`,
-      portrait: `assets/sprites/race_${r}_portrait.png?v=2`,
+      sprite: resolveSpriteUrl(`assets/sprites/race_${r}_sprite.png`),
+      portrait: resolveSpriteUrl(`assets/sprites/race_${r}_portrait.png?v=2`),
       singleGender: true
     };
   }
   const g = gender === 'female' ? 'female' : 'male';
   return {
-    sprite: `assets/sprites/race_${r}_${g}_sprite.png`,
-    portrait: `assets/sprites/race_${r}_${g}_portrait.png?v=2`,
+    sprite: resolveSpriteUrl(`assets/sprites/race_${r}_${g}_sprite.png`),
+    portrait: resolveSpriteUrl(`assets/sprites/race_${r}_${g}_portrait.png?v=2`),
     singleGender: false
   };
 }
@@ -22736,11 +22786,12 @@ function renderV2HeroSVG(heroDef, height = 96, usePortrait = false) {
     const row = Math.floor(heroDef.atlasIdx / 5);
     const posX = (col * 25).toFixed(2);
     const posY = ((row * 100) / 9).toFixed(3);
-    return `<div role="img" aria-label="${esc(heroDef.name)}" style="width:${height}px;height:${height}px;background-image:url('${heroDef.atlasSrc}');background-size:500% 1000%;background-position:${posX}% ${posY}%;background-repeat:no-repeat;image-rendering:-webkit-optimize-contrast;" class="select-none shrink-0 inline-block"></div>`;
+    const atlasUrl = resolveSpriteUrl(`${heroDef.atlasSrc}?v=px2`);
+    return `<div role="img" aria-label="${esc(heroDef.name)}" style="width:${height}px;height:${height}px;background-image:url('${atlasUrl}');background-size:500% 1000%;background-position:${posX}% ${posY}%;background-repeat:no-repeat;image-rendering:pixelated;" class="select-none shrink-0 inline-block"></div>`;
   }
   const src = (usePortrait && heroDef.portrait) ? heroDef.portrait : heroDef.avatar;
   if (src) {
-    return `<img src="${src}" alt="${esc(heroDef.name)}" style="height:${height}px;width:auto;image-rendering:-webkit-optimize-contrast;" class="object-contain select-none shrink-0" />`;
+    return `<img src="${resolveSpriteUrl(src)}" alt="${esc(heroDef.name)}" style="height:${height}px;width:auto;image-rendering:pixelated;" class="object-contain select-none shrink-0" />`;
   }
   return renderUniqueHeroPixelSVG(heroDef, height);
 }
@@ -22750,7 +22801,7 @@ function renderAnimeWaifuPixelSVG(w, size = 84) {
   if (w && w.id) {
     const borderCol = w.rarity === 'UR' ? '#f43f5e' : w.rarity === 'SSR' ? '#fbbf24' : w.rarity === 'SR' ? '#c084fc' : '#38bdf8';
     const glow = w.rarity === 'UR' ? '0 0 14px rgba(244,63,94,0.55)' : w.rarity === 'SSR' ? '0 0 12px rgba(251,191,36,0.48)' : 'none';
-    return `<img src="assets/sprites/waifu_${w.id}_portrait.png" alt="${esc(w.name || '')}" style="width:${size}px;height:${size}px;border-color:${borderCol};box-shadow:${glow};image-rendering:-webkit-optimize-contrast;" class="object-cover object-top select-none rounded-lg shrink-0 border-2 bg-[#120d22]" />`;
+    return `<img src="${resolveSpriteUrl(`assets/sprites/waifu_${w.id}_portrait.png`)}" alt="${esc(w.name || '')}" style="width:${size}px;height:${size}px;border-color:${borderCol};box-shadow:${glow};image-rendering:-webkit-optimize-contrast;" class="object-cover object-top select-none rounded-lg shrink-0 border-2 bg-[#120d22]" />`;
   }
   const skin = '#ffe4d6';
   const skinShade = '#f5c2b0';

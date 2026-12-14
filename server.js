@@ -676,6 +676,27 @@ app.get('/town_abyss.jpg', (req, res) => sendCachedImg(res, path.join(__dirname,
 app.get('/town_ashswamp.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_ashswamp.jpg')));
 app.get('/town_portcity.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'town_portcity.jpg')));
 app.get('/house_interior.jpg', (req, res) => sendCachedImg(res, path.join(__dirname, 'house_interior.jpg')));
+app.get('/sprites_bundle.js', (req, res) => {
+  const fp = path.join(__dirname, 'sprites_bundle.js');
+  if (!fs.existsSync(fp)) return res.status(404).end();
+  res.setHeader('Cache-Control', 'public, max-age=604800');
+  res.type('application/javascript; charset=utf-8');
+  return res.sendFile(fp);
+});
+// Tự động tìm ảnh trong assets/sprites/, sprites/ hoặc thư mục gốc (phòng trường hợp kéo-thả sai thư mục trên GitHub)
+app.get('/assets/sprites/:file', (req, res, next) => {
+  const safeName = path.basename(String(req.params.file || ''));
+  if (!safeName || !/\.(png|jpg|jpeg|webp|svg|gif)$/i.test(safeName)) return next();
+  const candidates = [
+    path.join(__dirname, 'assets', 'sprites', safeName),
+    path.join(__dirname, 'sprites', safeName),
+    path.join(__dirname, safeName)
+  ];
+  for (const fp of candidates) {
+    if (fs.existsSync(fp)) return sendCachedImg(res, fp);
+  }
+  return res.status(404).end();
+});
 app.use('/assets', express.static(path.join(__dirname, 'assets'), { maxAge: '7d' }));
 
 function extractRawToken(req) {
